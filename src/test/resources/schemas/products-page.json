@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["current_page", "last_page", "per_page", "from", "to", "total", "data"],
+  "properties": {
+    "current_page": { "type": "integer", "minimum": 1 },
+    "last_page": { "type": "integer", "minimum": 1 },
+    "per_page": { "type": "integer", "minimum": 1 },
+    "from": { "type": ["integer", "null"] },
+    "to": { "type": ["integer", "null"] },
+    "total": { "type": "integer", "minimum": 0 },
+    "data": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "price", "in_stock", "brand", "category"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "price": { "type": "number", "exclusiveMinimum": 0 },
+          "in_stock": { "type": "boolean" },
+          "brand": { "$ref": "#/$defs/ref" },
+          "category": { "$ref": "#/$defs/ref" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "ref": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+    }
+  }
+}
