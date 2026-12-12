@@ -109,7 +109,7 @@ jobs:
 
   deploy:
     needs: report
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && needs.report.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
