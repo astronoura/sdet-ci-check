@@ -1,5 +1,7 @@
 package framework.api.auth;
 
+
+import org.junit.jupiter.api.Tag;
 import framework.FrameworkException;
 import framework.api.ApiSpecs;
 import io.restassured.builder.RequestSpecBuilder;
@@ -12,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("unit")
 class TokenProviderTest {
     private FakeShop shop;
     private RequestSpecification spec;

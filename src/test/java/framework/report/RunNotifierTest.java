@@ -1,5 +1,7 @@
 package framework.report;
 
+
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -15,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@Tag("unit")
 class RunNotifierTest {
     private static final RunSummary FAILED = new RunSummary("smoke", 10, 2, 1,
             List.of("CartTest.twoProductsInAnyOrder", "SortTest.sortsTheFirstPage"));

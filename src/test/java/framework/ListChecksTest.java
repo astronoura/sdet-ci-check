@@ -1,5 +1,7 @@
 package framework;
 
+
+import org.junit.jupiter.api.Tag;
 import framework.checks.ListChecks;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -20,6 +22,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("unit")
 class ListChecksTest {
 
     @Test

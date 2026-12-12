@@ -1,5 +1,7 @@
 package framework.waits;
 
+
+import org.junit.jupiter.api.Tag;
 import framework.FrameworkException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@Tag("unit")
 class RetryTest {
     private static final Duration PAUSE = Duration.ofMillis(500);
 

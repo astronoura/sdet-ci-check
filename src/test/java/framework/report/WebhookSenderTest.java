@@ -1,5 +1,7 @@
 package framework.report;
 
+
+import org.junit.jupiter.api.Tag;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +16,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("unit")
 class WebhookSenderTest {
     private HttpServer server;
     private final List<String> bodies = new CopyOnWriteArrayList<>();
