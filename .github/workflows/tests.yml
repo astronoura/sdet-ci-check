@@ -12,7 +12,7 @@ on:
         options: [chrome, firefox]
         default: chrome
   schedule:
-    - cron: '30 3 * * *'
+    - cron: '51 15 * * *'
 
 concurrency:
   group: tests-${{ github.ref }}
