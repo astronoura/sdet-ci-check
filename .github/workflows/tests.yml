@@ -13,6 +13,8 @@ on:
         default: chrome
   schedule:
     - cron: '51 15 * * *'
+    - cron: '59 17 * * *'
+      timezone: "Africa/Cairo"
 
 concurrency:
   group: tests-${{ github.ref }}
