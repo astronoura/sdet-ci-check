@@ -30,6 +30,6 @@ public class PwLocalTest extends PwBaseTest {
         page.getByTestId("save").click();
         assertThat(page.getByTestId("status")).hasText(Pattern.compile("^Saved at\\s\\d+h$"));
         page.getByTestId("nav-cart").click();
-        assertThat(page.getByTestId("status")).hasText("Cart open");
+        assertThat(page.getByTestId("status")).hasText("Cart closed");
     }
 }

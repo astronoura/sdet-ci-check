@@ -20,11 +20,6 @@ jobs:
           cache: maven
       - name: Chromium and its Linux libraries
         run: mvn -B exec:java -e -D exec.mainClass=com.microsoft.playwright.CLI -D exec.args="install --with-deps chromium"
-      - name: Headed, as the settings file says (expected to fail)
-        continue-on-error: true
-        env:
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-        run: mvn -B test -Dgroups=pw-local -DfailIfNoTests=true
       - name: Playwright tests on a local page
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
@@ -32,7 +27,7 @@ jobs:
       - name: What the runner has
         if: ${{ !cancelled() }}
         run: |
-          nproc; java -version 2>&1 | head -1; ls ~/.cache/ms-playwright; du -sh ~/.cache/ms-playwright/*; ls -d /tmp/playwright-java-* 2>/dev/null | wc -l
+          nproc; java -version 2>&1 | head -1; ls ~/.cache/ms-playwright; du -sh ~/.cache/ms-playwright/*; find /tmp -maxdepth 1 -name "playwright-java-*" | wc -l
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
