@@ -1,0 +1,7 @@
+[
+  { "name": "Sara Adel", "email": "sara@example.com", "role": "ADMIN", "country": "Egypt", "active": true },
+  { "name": "Omar Nabil", "email": "omar@example.com", "role": "CUSTOMER", "country": "Egypt", "active": true },
+  { "name": "Lina Haddad", "email": "lina@example.com", "role": "CUSTOMER", "country": "Jordan", "active": false },
+  { "name": "Karim Fawzy", "email": "karim@example.com", "role": "SELLER", "country": "UAE", "active": true },
+  { "name": "Mona Samir", "email": "mona@example.com", "role": "ADMIN", "country": "Egypt", "active": false }
+]

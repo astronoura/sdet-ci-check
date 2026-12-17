@@ -1,0 +1,10 @@
+[
+  { "name": "quantity 0", "body": { "product_id": "{pliers}", "quantity": 0 }, "field": "quantity", "message": "The quantity field must be at least 1." },
+  { "name": "quantity -1", "body": { "product_id": "{pliers}", "quantity": -1 }, "field": "quantity", "message": "The quantity field must be at least 1." },
+  { "name": "quantity 100", "body": { "product_id": "{pliers}", "quantity": 100 }, "field": "quantity", "message": "The quantity field must not be greater than 99." },
+  { "name": "quantity as text", "body": { "product_id": "{pliers}", "quantity": "two" }, "field": "quantity", "message": "The quantity field must be an integer." },
+  { "name": "quantity 1.5", "body": { "product_id": "{pliers}", "quantity": 1.5 }, "field": "quantity", "message": "The quantity field must be an integer." },
+  { "name": "no quantity", "body": { "product_id": "{pliers}" }, "field": "quantity", "message": "The quantity field is required." },
+  { "name": "no product", "body": { "quantity": 1 }, "field": "product_id", "message": "The product id field is required." },
+  { "name": "unknown product", "body": { "product_id": "NOPE", "quantity": 1 }, "field": "product_id", "message": "The selected product id is invalid." }
+]

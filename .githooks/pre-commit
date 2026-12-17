@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Stops a commit that adds Thread.sleep to test code.
+if git diff --cached -U0 -- 'src/test/*.java' | grep -n '^+.*Thread\.sleep'; then
+  echo "pre-commit: Thread.sleep added in a test. Use a wait instead." >&2
+  exit 1
+fi
