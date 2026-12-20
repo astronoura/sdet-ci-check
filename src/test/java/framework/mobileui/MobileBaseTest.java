@@ -3,6 +3,7 @@ package framework.mobileui;
 import framework.mobile.MobileSession;
 import framework.mobile.ProductsScreen;
 import io.appium.java_client.android.AndroidDriver;
+import org.openqa.selenium.NoSuchSessionException;
 import org.testng.ITestResult;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
@@ -23,7 +24,16 @@ public abstract class MobileBaseTest {
         try {
             if (!result.isSuccess()) Evidence.save(driver, result.getMethod().getMethodName());
         } finally {
+            close();
+        }
+    }
+
+    private void close() {
+        try {
             driver.quit();
+        } catch (NoSuchSessionException e) {
+            System.out.println("The session had already ended: " + e.getMessage().lines().findFirst().orElse(""));
+        } finally {
             driver = null;
         }
     }

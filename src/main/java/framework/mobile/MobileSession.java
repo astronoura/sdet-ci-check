@@ -22,6 +22,7 @@ public final class MobileSession {
         if (!Files.exists(app)) throw new FrameworkException("No app at " + app + ". Set it with -Dapp=...");
         return new UiAutomator2Options()
                 .setApp(app.toString())
+                .setAppWaitActivity("com.saucelabs.mydemoapp.android.view.activities.MainActivity")
                 .setNewCommandTimeout(Duration.ofSeconds(60))
                 .setLogcatFilterSpecs(List.of("AndroidRuntime:E", "*:S"));
     }

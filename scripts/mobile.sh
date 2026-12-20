@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# The emulator is up. Start Appium, wait for it, run the tests given as Maven arguments.
+# The phone is up. Start Appium, wait until it answers, run the tests, keep their exit code.
 set -uo pipefail
 mkdir -p target/mobile
-adb devices; adb shell getprop ro.build.version.release; adb shell wm size
-appium --log-no-colors --log target/mobile/appium.log ${APPIUM_ARGS:-} > /dev/null 2>&1 &
-for i in $(seq 1 40); do curl -sf http://127.0.0.1:4723/status > /dev/null && break; sleep 0.5; done
-curl -s http://127.0.0.1:4723/status; echo " after $i tries"
+appium --address 127.0.0.1 --allow-insecure=uiautomator2:chromedriver_autodownload --log-no-colors --log target/mobile/appium.log > /dev/null 2>&1 &
+appium_pid=$!
+for try in $(seq 1 60); do
+  curl -sf http://127.0.0.1:4723/status > /dev/null && break
+  sleep 0.5
+done
+curl -sf http://127.0.0.1:4723/status || { echo "Appium didn't start"; cat target/mobile/appium.log; exit 1; }
+echo
 mvn -B -ntp test "$@"
-code=$?
-kill %1
-exit $code
+status=$?
+kill "$appium_pid"
+exit $status

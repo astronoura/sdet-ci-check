@@ -20,8 +20,6 @@ public class WebProbeTest extends Probe {
     @Test
     public void web() {
         step("session", () -> { driver = start(base().setLogcatFilterSpecs(List.of("AndroidRuntime:E", "*:S"))); return wait(id("productTV")).getText(); });
-        for (String u : List.of("https://astronoura.github.io/sdet-ci-check/", "https://my-site.com", "https://example.com/a/", "https://127.0.0.1:8080"))
-            step("address " + u, () -> { openWeb(u); Thread.sleep(800); return driver.findElements(id("urlErrorTV")).size() == 1 ? "refused" : "accepted"; });
         step("open appium.io", () -> { openWeb("https://appium.io"); wait(AppiumBy.className("android.webkit.WebView")); return driver.getContextHandles(); });
         step("contexts 5 s later", () -> { Thread.sleep(5000); return driver.getContextHandles() + " " + dump("web"); });
         step("css in native", () -> driver.findElements(By.cssSelector("h1")).size());
@@ -31,7 +29,7 @@ public class WebProbeTest extends Probe {
         step("context now", () -> driver.getContext());
         step("back to native", () -> { driver.context("NATIVE_APP"); return driver.findElement(MENU).isDisplayed(); });
         step("offline", () -> driver.executeScript("mobile: setConnectivity", Map.of("wifi", false, "data", false)));
-        step("web while offline", () -> { openWeb("https://appium.io"); Thread.sleep(4000); return dump("offline") + " " + driver.findElements(id("errorTV")).stream().map(e -> e.getText()).toList(); });
+        step("web while offline", () -> { driver.navigate().back(); wait(id("urlET")); openWeb("https://appium.io"); Thread.sleep(4000); return dump("offline") + " " + driver.findElements(id("errorTV")).stream().map(e -> e.getText()).toList(); });
         step("online", () -> driver.executeScript("mobile: setConnectivity", Map.of("wifi", true, "data", true)));
         step("to catalog", () -> { driver.findElement(MENU).click(); wait(AppiumBy.androidPredicateString("text == 'Catalog'")).click(); wait(id("productRV")); return "ok"; });
         step("crash it", () -> { driver.findElement(AppiumBy.androidClassChain("**/*[`text == 'Sauce Labs Backpack (green)'`]/<android.widget.ImageView")).click(); Thread.sleep(12000); return driver.queryAppState(PKG) + " " + driver.getCurrentPackage() + " " + dump("crashed"); });
