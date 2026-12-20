@@ -9,7 +9,9 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
+import static io.restassured.RestAssured.given;
 import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
 import static org.hamcrest.Matchers.*;
 import static org.testng.Assert.*;
@@ -113,5 +115,14 @@ public class ProductsApiTest {
         List<String> names = ProductsApi.asPage(products.sorted("name,desc", 1)).data().stream()
                 .map(ProductResponse::name).toList();
         assertTrue(ListChecks.isSorted(names, Comparator.reverseOrder()), "Not sorted: " + names);
+    }
+
+    /** The shop's page doesn't send GET: it sends QUERY (RFC 10008), with the options in the body. */
+    @Test(groups = "api")
+    public void sortsTheWayThePageAsks() {
+        List<BigDecimal> prices = ProductsApi.asPage(
+                        given(ApiSpecs.shop()).body(Map.of("page", "1", "sort", "price,asc")).when().request("QUERY", "/products"))
+                .data().stream().map(ProductResponse::price).toList();
+        assertTrue(ListChecks.isSorted(prices, Comparator.naturalOrder()), "Not sorted: " + prices);
     }
 }
