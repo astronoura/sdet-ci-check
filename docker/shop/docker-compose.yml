@@ -11,7 +11,7 @@ services:
       MYSQL_DATABASE: toolshop
 
   laravel-api:
-    image: testsmith/practice-software-testing-${SHOP:-sprint5}-api:2.5
+    image: testsmith/practice-software-testing-sprint5-api:2.5
     environment:
       DB_HOST: mariadb
       DB_PORT: "3306"
@@ -30,7 +30,7 @@ services:
       - laravel-api
 
   angular-ui:
-    image: testsmith/practice-software-testing-${SHOP:-sprint5}-ui:2.5
+    image: testsmith/practice-software-testing-sprint5-ui:2.5
     ports:
       - "127.0.0.1:4200:4200"
 

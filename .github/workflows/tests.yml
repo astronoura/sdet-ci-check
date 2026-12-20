@@ -8,12 +8,6 @@ on:
     - cron: '17 3 * * *'
       timezone: "Africa/Cairo"
   workflow_dispatch:
-    inputs:
-      shop:
-        description: Which version of the shop
-        type: choice
-        options: [sprint5, sprint5-with-bugs]
-        default: sprint5
 
 concurrency:
   group: tests-${{ github.ref }}
@@ -56,7 +50,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      SHOP: ${{ inputs.shop || 'sprint5' }}
       COMPOSE_PROFILES: grid
     steps:
       - uses: actions/checkout@v7
@@ -107,13 +100,13 @@ jobs:
           name: allure-report
           path: allure-report
       - uses: actions/upload-pages-artifact@v5
-        if: ${{ github.ref == 'refs/heads/main' && inputs.shop != 'sprint5-with-bugs' }}
+        if: ${{ github.ref == 'refs/heads/main' }}
         with:
           path: allure-report
 
   deploy:
     needs: report
-    if: ${{ !cancelled() && needs.report.result == 'success' && github.ref == 'refs/heads/main' && inputs.shop != 'sprint5-with-bugs' }}
+    if: ${{ !cancelled() && needs.report.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
