@@ -15,7 +15,7 @@ wait_for() { # wait_for <what> <tries> <command...>
     sleep 1
   done
   echo "$what isn't ready after $tries tries" >&2
-  $compose ps >&2
+  $compose ps -a >&2
   $compose logs --tail 40 >&2
   return 1
 }
