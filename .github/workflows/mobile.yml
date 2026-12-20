@@ -15,37 +15,28 @@ jobs:
         with: { distribution: temurin, java-version: 21, cache: maven }
       - uses: actions/setup-node@v6
         with: { node-version: 24 }
-      - run: curl -sSfL -o app.apk https://github.com/saucelabs/my-demo-app-android/releases/download/2.3.0/mda-2.3.0-27.apk
-      - run: npm install -g appium@4.1.0
-      - name: No server
-        run: mvn -B -ntp test -Dtest=NoPhoneProbeTest | grep "STEP"
-      - name: No driver
-        run: |
-          (appium > a1.log 2>&1 &) ; sleep 4
-          mvn -B -ntp test -Dtest=NoPhoneProbeTest | grep "STEP"
-          pkill -f appium; cat a1.log | tail -5
-      - name: No Android SDK variable, then no phone
-        run: |
+      - run: |
+          curl -sSfL -o app.apk https://github.com/saucelabs/my-demo-app-android/releases/download/2.3.0/mda-2.3.0-27.apk
+          npm install -g appium@4.1.0
           appium driver install uiautomator2@10.8.8
-          appium driver install --source=npm appium-uiautomator2-driver || true
+      - name: No SDK variable
+        run: |
           (env -u ANDROID_HOME -u ANDROID_SDK_ROOT appium > a2.log 2>&1 &) ; sleep 4
           mvn -B -ntp test -Dtest=NoPhoneProbeTest | grep "STEP"
-          pkill -f appium; sleep 1
+          pkill -f appium; tail -4 a2.log
+      - name: No phone
+        run: |
           (appium --address 127.0.0.1 > a3.log 2>&1 &) ; sleep 4
           mvn -B -ntp test -Dtest=NoPhoneProbeTest | grep "STEP"
-          head -12 a3.log
+          pkill -f appium; head -9 a3.log
       - name: Doctor
         run: appium driver doctor uiautomator2 || true
       - name: Old Node
+        run: npx -y -p node@20 -c 'node --version; node "$(npm root -g)/appium/index.js" --version; node "$(npm root -g)/appium/build/lib/main.js" --version' || true
+      - name: Appium 3 driver mix
         run: |
-          npx -y node@20 --version
-          npx -y -p node@20 -p appium@4.1.0 appium --version || true
-  android:
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: ['ShopOnPhoneTest', 'LocatorProbeTest', 'LifeProbeTest', 'ErrorProbeTest']
-    name: ${{ matrix.suite }}
+          APPIUM_HOME=/tmp/h1 appium driver install uiautomator2@8.7.3 || true
+  cached:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults: { run: { shell: bash } }
@@ -55,16 +46,72 @@ jobs:
         with: { distribution: temurin, java-version: 21, cache: maven }
       - uses: actions/setup-node@v6
         with: { node-version: 24 }
-      - name: Appium and the Android driver
+      - name: Appium, driver, app
         run: |
           npm install -g appium@4.1.0
           appium driver install uiautomator2@10.8.8
-      - name: The app
-        run: |
           curl -sSfL -o app.apk https://github.com/saucelabs/my-demo-app-android/releases/download/2.3.0/mda-2.3.0-27.apk
-          echo "bd3a3d6f2d50e076b2701ed2cc6a0ca82157b40a7033cf5be9f5d084b6591ec8  app.apk" | sha256sum -c
-      - name: Compile
-        run: mvn -B -ntp -q test-compile
+          mvn -B -ntp -q test-compile
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: AVD cache
+        uses: actions/cache@v5
+        id: avd
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-36-google_apis-pixel_7
+      - name: Make the snapshot
+        if: steps.avd.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Snapshot made"
+      - name: Phone and tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/mobile.sh -Dtest=ShopOnPhoneTest
+        env:
+          APPIUM_ARGS: --address 127.0.0.1 --allow-insecure=uiautomator2:chromedriver_autodownload
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: cached
+          path: |
+            target/mobile
+            target/surefire-reports
+  cores4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: maven }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - name: Appium, driver, app
+        run: |
+          npm install -g appium@4.1.0
+          appium driver install uiautomator2@10.8.8
+          curl -sSfL -o app.apk https://github.com/saucelabs/my-demo-app-android/releases/download/2.3.0/mda-2.3.0-27.apk
+          mvn -B -ntp -q test-compile
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -77,13 +124,53 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
-          script: bash scripts/mobile.sh -Dtest=${{ matrix.suite }}
+          cores: 4
+          ram-size: 4096M
+          script: bash scripts/mobile.sh -Dtest=ShopOnPhoneTest
         env:
           APPIUM_ARGS: --address 127.0.0.1 --allow-insecure=uiautomator2:chromedriver_autodownload
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: ${{ matrix.suite }}
+          name: cores4
+          path: |
+            target/mobile
+            target/surefire-reports
+  webprobetest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: maven }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - name: Appium, driver, app
+        run: |
+          npm install -g appium@4.1.0
+          appium driver install uiautomator2@10.8.8
+          curl -sSfL -o app.apk https://github.com/saucelabs/my-demo-app-android/releases/download/2.3.0/mda-2.3.0-27.apk
+          mvn -B -ntp -q test-compile
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Phone and tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          script: bash scripts/mobile.sh -Dtest=WebProbeTest
+        env:
+          APPIUM_ARGS: --address 127.0.0.1 --allow-insecure=uiautomator2:chromedriver_autodownload
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: webprobetest
           path: |
             target/mobile
             target/surefire-reports

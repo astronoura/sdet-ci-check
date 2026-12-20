@@ -10,6 +10,7 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 
 /** The only place that knows how to start the app on a phone. */
 public final class MobileSession {
@@ -21,7 +22,8 @@ public final class MobileSession {
         if (!Files.exists(app)) throw new FrameworkException("No app at " + app + ". Set it with -Dapp=...");
         return new UiAutomator2Options()
                 .setApp(app.toString())
-                .setNewCommandTimeout(Duration.ofSeconds(60));
+                .setNewCommandTimeout(Duration.ofSeconds(60))
+                .setLogcatFilterSpecs(List.of("AndroidRuntime:E", "*:S"));
     }
 
     public static AndroidDriver start() {
