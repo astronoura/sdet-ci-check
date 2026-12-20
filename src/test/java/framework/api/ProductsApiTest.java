@@ -100,4 +100,18 @@ public class ProductsApiTest {
         ProductResponse again = products.byId(pliers.id()).then().statusCode(200).extract().as(ProductResponse.class);
         assertEquals(again, pliers);
     }
+
+    @Test(groups = "api")
+    public void sortByNameAscending() {
+        List<String> names = ProductsApi.asPage(products.sorted("name,asc", 1)).data().stream()
+                .map(ProductResponse::name).toList();
+        assertTrue(ListChecks.isSorted(names, Comparator.naturalOrder()), "Not sorted: " + names);
+    }
+
+    @Test(groups = "api")
+    public void sortByNameDescending() {
+        List<String> names = ProductsApi.asPage(products.sorted("name,desc", 1)).data().stream()
+                .map(ProductResponse::name).toList();
+        assertTrue(ListChecks.isSorted(names, Comparator.reverseOrder()), "Not sorted: " + names);
+    }
 }

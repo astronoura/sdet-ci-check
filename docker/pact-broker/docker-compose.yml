@@ -1,0 +1,21 @@
+# A Pact Broker on my PC, for module 13. Start: docker compose -f docker/pact-broker/docker-compose.yml up -d
+services:
+  pact-db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: pact
+      POSTGRES_PASSWORD: pact
+      POSTGRES_DB: pact_broker
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "pact", "-d", "pact_broker"]
+      interval: 2s
+      retries: 30
+  pact-broker:
+    image: pactfoundation/pact-broker:3.2.0-pactbroker2.124.0
+    ports:
+      - "127.0.0.1:9292:9292"
+    depends_on:
+      pact-db:
+        condition: service_healthy
+    environment:
+      PACT_BROKER_DATABASE_URL: postgres://pact:pact@pact-db/pact_broker

@@ -13,7 +13,7 @@ import static org.testng.Assert.assertEquals;
 public class CheckoutTest extends BaseTest {
     @Test(groups = "ui")
     public void guestCanPayCashOnDelivery() {
-        String message = new GuestCheckout(driver()).buy("Combination Pliers", Customer.builder().build());
+        String message = new GuestCheckout(driver()).buy(InStock.firstPage(1).get(0), Customer.builder().build());
         assertEquals(message, "Payment was successful");
     }
 
@@ -21,7 +21,7 @@ public class CheckoutTest extends BaseTest {
     public void guestNeedsAName() {
         Customer noName = Customer.builder().firstName("").lastName("").build();
         SignInStep step = new HomePage(driver()).open()
-                .openProduct("Combination Pliers").addToCart()
+                .openProduct(InStock.firstPage(1).get(0)).addToCart()
                 .header().openCart()
                 .proceedToCheckout()
                 .fillGuest(noName);

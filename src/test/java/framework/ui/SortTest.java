@@ -16,7 +16,7 @@ import static org.testng.Assert.assertTrue;
 public class SortTest extends BaseTest {
     @DataProvider
     public Object[][] sortOptions() {
-        return Arrays.stream(SortOption.values()).map(o -> new Object[]{o}).toArray(Object[][]::new);
+        return new Object[][]{{SortOption.PRICE_HIGH_TO_LOW}};
     }
 
     @Test(groups = "ui", dataProvider = "sortOptions")

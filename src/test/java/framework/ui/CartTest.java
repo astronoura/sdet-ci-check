@@ -15,19 +15,23 @@ import static org.testng.Assert.assertTrue;
 public class CartTest extends BaseTest {
     @Test(groups = "ui")
     public void addingAProductFillsTheCart() {
-        ProductPage product = new HomePage(driver()).open().openProduct("Combination Pliers");
+        String name = InStock.firstPage(1).get(0);
+        ProductPage product = new HomePage(driver()).open().openProduct(name);
         BigDecimal price = product.price();
         product.addToCart();
         assertEquals(product.header().cartCount(), 1);
 
         CartPage cart = product.header().openCart();
-        assertEquals(cart.productNames(), List.of("Combination Pliers"));
+        assertEquals(cart.productNames(), List.of(name));
         assertEquals(cart.total(), price);
     }
 
     @Test(groups = "ui")
     public void twoProductsInAnyOrder() {
-        List<String> added = List.of("Bolt Cutters", "Combination Pliers");
+        List<String> inStock = new java.util.ArrayList<>(InStock.firstPage(5));
+        java.util.Collections.shuffle(inStock, TestRandom.forTest("twoProductsInAnyOrder"));
+        List<String> added = inStock.subList(0, 2);
+        System.out.println("PICKED " + added);
         ProductPage product = null;
         for (String name : added) {
             product = new HomePage(driver()).open().openProduct(name).addToCart();

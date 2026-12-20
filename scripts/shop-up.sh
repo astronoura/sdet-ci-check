@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Starts my own copy of the shop and waits until its API and its page answer.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+compose="docker compose -f docker/shop/docker-compose.yml"
+
+wait_for() { # wait_for <what> <tries> <command...>
+  local what="$1" tries="$2" i
+  shift 2
+  for i in $(seq 1 "$tries"); do
+    if "$@" > /dev/null 2>&1; then
+      echo "$(date +%T) $what is ready (try $i)"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "$what isn't ready after $tries tries" >&2
+  $compose ps >&2
+  $compose logs --tail 40 >&2
+  return 1
+}
+
+$compose up -d --quiet-pull
+wait_for "The database" 60 $compose exec -T mariadb mysqladmin ping -h 127.0.0.1 -u user -proot --silent
+$compose exec -T laravel-api php artisan migrate:fresh --seed --force > /dev/null
+wait_for "The API" 30 curl -sf http://localhost:8091/status
+wait_for "The page" 180 curl -sf http://localhost:4200

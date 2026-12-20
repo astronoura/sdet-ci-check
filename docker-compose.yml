@@ -1,0 +1,23 @@
+services:
+  selenium-hub:
+    image: selenium/hub:4.55.0-20261212
+    ports:
+      - "4442:4442"
+      - "4443:4443"
+      - "4444:4444"
+  chrome:
+    image: selenium/node-chrome:4.55.0-20261212
+    shm_size: 2gb
+    depends_on:
+      - selenium-hub
+    environment:
+      - SE_EVENT_BUS_HOST=selenium-hub
+      - SE_VNC_NO_PASSWORD=true
+  firefox:
+    image: selenium/node-firefox:4.55.0-20261212
+    shm_size: 2gb
+    depends_on:
+      - selenium-hub
+    environment:
+      - SE_EVENT_BUS_HOST=selenium-hub
+      - SE_VNC_NO_PASSWORD=true
