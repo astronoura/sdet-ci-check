@@ -1,0 +1,55 @@
+name: Performance
+on:
+  push:
+    branches: [perf-check]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  perf:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: good-1, bugs: false }
+          - { name: good-2, bugs: false }
+          - { name: good-3, bugs: false }
+          - { name: bugs, bugs: true }
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: perf
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: '2.4.0'
+      - name: Start the shop
+        run: |
+          java -Dsaleshop.bugs=${{ matrix.bugs }} SaleShop.java > shop.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8090/stats && exit 0; sleep 1; done
+          cat shop.log; exit 1
+      - name: Smoke test
+        run: k6 run -q smoke.js
+      - name: Load test
+        env:
+          K6_WEB_DASHBOARD: 'true'
+          K6_WEB_DASHBOARD_EXPORT: k6-report.html
+        run: k6 run -q load.js
+      - name: Capacity
+        if: ${{ !cancelled() }}
+        run: |
+          nproc
+          for v in 5 10 20 50; do k6 run -q -e VUS=$v -e TIME=6s closed.js; done
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: k6-report-${{ matrix.name }}
+          path: perf/k6-report.html
