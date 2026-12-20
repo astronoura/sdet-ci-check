@@ -10,7 +10,7 @@ import static org.testng.Assert.assertFalse;
 public class WebViewTest extends MobileBaseTest {
 
     public void opensAPage() {
-        WebScreen web = products().header().openWeb().open("https://appium.io");
+        WebScreen web = products().header().openWeb().open("https://www.selenium.dev");
         String heading = web.heading();
         System.out.println("HEADING " + heading);
         assertFalse(heading.isBlank());
