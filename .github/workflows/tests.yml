@@ -4,9 +4,6 @@ on:
   push:
     branches: [main, capstone]
   pull_request:
-  schedule:
-    - cron: '17 3 * * *'
-      timezone: "Africa/Cairo"
   workflow_dispatch:
     inputs:
       shop:
