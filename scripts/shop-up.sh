@@ -20,8 +20,13 @@ wait_for() { # wait_for <what> <tries> <command...>
   return 1
 }
 
+grid_ready() { curl -s http://localhost:4444/status | grep -q '"ready": *true'; }
+
 $compose up -d --quiet-pull
 wait_for "The database" 60 $compose exec -T mariadb mysqladmin ping -h 127.0.0.1 -u user -proot --silent
 $compose exec -T laravel-api php artisan migrate:fresh --seed --force > /dev/null
 wait_for "The API" 30 curl -sf http://localhost:8091/status
 wait_for "The page" 180 curl -sf http://localhost:4200
+if [[ "${COMPOSE_PROFILES:-}" == *grid* ]]; then
+  wait_for "The Grid" 60 grid_ready
+fi

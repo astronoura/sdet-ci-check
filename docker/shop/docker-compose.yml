@@ -11,7 +11,7 @@ services:
       MYSQL_DATABASE: toolshop
 
   laravel-api:
-    image: testsmith/practice-software-testing-sprint5-api:2.5
+    image: testsmith/practice-software-testing-${SHOP:-sprint5}-api:2.5
     environment:
       DB_HOST: mariadb
       DB_PORT: "3306"
@@ -30,6 +30,19 @@ services:
       - laravel-api
 
   angular-ui:
-    image: testsmith/practice-software-testing-sprint5-ui:2.5
+    image: testsmith/practice-software-testing-${SHOP:-sprint5}-ui:2.5
     ports:
       - "127.0.0.1:4200:4200"
+
+  # A Grid for the pipeline. The shop's page calls http://localhost:8091, so the browser must share this computer's
+  # network: in a network of its own, localhost would be the browser's container.
+  chrome:
+    image: selenium/standalone-chrome:4.55.0-20261212
+    profiles: [grid]
+    network_mode: host
+    shm_size: 2gb
+    environment:
+      SE_NODE_MAX_SESSIONS: "3"
+      SE_NODE_OVERRIDE_MAX_SESSIONS: "true"
+    extra_hosts:
+      - "host.docker.internal:127.0.0.1"

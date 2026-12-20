@@ -4,73 +4,22 @@ on:
     branches: [capstone]
 permissions:
   contents: read
-env:
-  SUREFIRE_OPTS: -DfailIfNoTests=true
 jobs:
-  api:
+  bugs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults: { run: { shell: bash } }
+    env: { SHOP: sprint5-with-bugs, COMPOSE_PROFILES: grid }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '21', cache: maven }
-      - run: nproc; free -g | head -2; docker --version; docker compose version
-      - run: time bash scripts/shop-up.sh
+      - run: ./scripts/shop-up.sh
       - run: |
-          docker images --format '{{.Repository}}:{{.Tag}} {{.Size}} {{.Digest}}' | head -20
-          docker compose -f docker/shop/docker-compose.yml ps --format '{{.Service}} {{.Status}} {{.Ports}}'
           curl -s http://localhost:8091/status; echo
-          curl -s "http://localhost:8091/products?page=1" | head -c 900; echo
-          ss -ltn | grep -E '4200|8091|3306' || true
-      - run: time mvn -B -ntp test -Denv=own-shop -Dgroups=api -Dparallel=methods -DthreadCount=3 $SUREFIRE_OPTS
-      - if: ${{ !cancelled() }}
-        run: |
-          docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}'
-          time docker compose -f docker/shop/docker-compose.yml down -v
-  ui:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults: { run: { shell: bash } }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with: { distribution: temurin, java-version: '21', cache: maven }
-      - id: up
-        run: mvn -B -ntp -q test-compile & time bash scripts/shop-up.sh; wait
-      - name: one thread
-        run: time mvn -B -ntp test -Denv=own-shop -Dgroups=ui -Dheadless=true $SUREFIRE_OPTS
-      - name: three threads
-        if: ${{ !cancelled() && steps.up.outcome == 'success' }}
-        run: time mvn -B -ntp test -Denv=own-shop -Dgroups=ui -Dheadless=true -Dparallel=methods -DthreadCount=3 $SUREFIRE_OPTS
+          curl -s "http://localhost:8091/products?page=1" | head -c 700; echo
+          curl -s -i -X POST -H 'Accept: application/json' http://localhost:8091/carts | head -20
+      - run: mvn -B -ntp test -Denv=own-shop -Dgroups=api,ui -Dgrid=http://localhost:4444 -Dparallel=methods -DthreadCount=3 -DfailIfNoTests=true
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
-        with: { name: ui, path: target }
-  grid:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults: { run: { shell: bash } }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with: { distribution: temurin, java-version: '21', cache: maven }
-      - id: up
-        run: mvn -B -ntp -q test-compile & time bash scripts/shop-up.sh; wait
-      - name: a Grid with its own network
-        run: |
-          docker run -d --name grid1 -p 4444:4444 --shm-size 2g -e SE_NODE_MAX_SESSIONS=3 selenium/standalone-chrome:4.55.0-20261212
-          timeout 60 bash -c 'until curl -s localhost:4444/status | grep -q "\"ready\": *true"; do sleep 1; done'; curl -s localhost:4444/status | head -c 200
-          mvn -B -ntp test -Denv=own-shop -Dgroups=ui -Dgrid=http://localhost:4444 -Dtest=CartTest $SUREFIRE_OPTS || echo "exit $?"
-          docker rm -f grid1
-      - name: a Grid on the runner's network
-        if: ${{ !cancelled() && steps.up.outcome == 'success' }}
-        run: |
-          docker run -d --name grid2 --network host --shm-size 2g -e SE_NODE_MAX_SESSIONS=3 -e SE_NODE_OVERRIDE_MAX_SESSIONS=true selenium/standalone-chrome:4.55.0-20261212
-          timeout 60 bash -c 'until curl -s localhost:4444/status | grep -q "\"ready\": *true"; do sleep 1; done'
-          curl -s localhost:4444/status | grep -c '"slots"\|stereotype'
-          time mvn -B -ntp test -Denv=own-shop -Dgroups=ui -Dgrid=http://localhost:4444 -Dparallel=methods -DthreadCount=3 $SUREFIRE_OPTS
-      - if: ${{ !cancelled() }}
-        run: docker logs grid2 2>&1 | tail -30
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with: { name: grid, path: target }
+        with: { name: bugs, path: target }
