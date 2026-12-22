@@ -6,6 +6,8 @@ import mobile.screens.FormsScreen;
 import mobile.screens.TabBar;
 import org.testng.annotations.Test;
 
+import java.util.List;
+
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -46,10 +48,15 @@ public class FormsTest extends BaseTest {
         AndroidAlert alert = new TabBar().forms().tapActive();
         assertEquals(alert.title(), "This button is");
         assertEquals(alert.message(), "This button is active");
-        System.out.println("buttons: " + alert.buttons());
+        assertEquals(alert.buttons(), List.of("ASK ME LATER", "CANCEL", "OK"));
+        try {
+            System.out.println("switchTo().alert(): " + Phone.get().switchTo().alert().getText());
+        } catch (RuntimeException e) {
+            System.out.println("switchTo().alert() failed: " + e.getClass().getSimpleName() + ": " + e.getMessage().lines().findFirst().orElse(""));
+        }
         Phone.get().navigate().back();
-        System.out.println("after Back, alert open: " + AndroidAlert.isOpen(alert));
-        alert.press("Ask me later");
+        assertTrue(AndroidAlert.isOpen(alert), "cancelable: false, so Back must not close it");
+        alert.press("ASK ME LATER");
     }
 
     @Test(groups = "mobile")

@@ -7,9 +7,9 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 
 import java.util.List;
 
-/** A dialog that belongs to Android, not to the app: its ids start with android:id/. */
+/** React Native's Alert: an AppCompat dialog inside the app. Title id from the app, the rest from android:id/. */
 public class AndroidAlert extends BaseScreen {
-    private static final By TITLE = AppiumBy.id("android:id/alertTitle");
+    private static final By TITLE = AppiumBy.id("alert_title");
     private static final By MESSAGE = AppiumBy.id("android:id/message");
     private static final By BUTTONS = AppiumBy.androidPredicateString("resource-id BEGINSWITH 'android:id/button'");
 

@@ -3,12 +3,13 @@ package mobile.screens;
 import org.openqa.selenium.By;
 import org.openqa.selenium.Rectangle;
 import org.openqa.selenium.WebElement;
+import io.appium.java_client.AppiumBy;
 import io.appium.java_client.remote.AppiumWebElement;
 
 import java.util.Map;
 
 public class SwipeScreen extends BaseScreen {
-    private static final By CARD = id("card");
+    private static final By ITEM = AppiumBy.androidPredicateString("resource-id BEGINSWITH '__CAROUSEL_ITEM_'");
 
     public SwipeScreen() {
         visible(id("Swipe-screen"));
@@ -16,10 +17,10 @@ public class SwipeScreen extends BaseScreen {
 
     /** The title of the card that starts at the left edge. */
     public String currentTitle() {
-        for (WebElement card : driver.findElements(CARD)) {
-            Rectangle r = card.getRect();
+        for (WebElement item : driver.findElements(ITEM)) {
+            Rectangle r = item.getRect();
             if (r.getX() >= 0 && r.getX() < 100) {
-                return card.findElement(By.className("android.widget.TextView")).getText();
+                return item.findElement(By.className("android.widget.TextView")).getText();
             }
         }
         return "";
@@ -27,9 +28,9 @@ public class SwipeScreen extends BaseScreen {
 
     public SwipeScreen swipeLeft() {
         String before = currentTitle();
-        WebElement card = visible(CARD);
+        WebElement carousel = visible(bareId("Carousel"));
         driver.executeScript("mobile: swipeGesture", Map.of(
-                "elementId", ((AppiumWebElement) card).getId(), "direction", "left", "percent", 0.75));
+                "elementId", ((AppiumWebElement) carousel).getId(), "direction", "left", "percent", 0.75));
         wait.until(d -> !currentTitle().equals(before) && !currentTitle().isEmpty());
         return this;
     }

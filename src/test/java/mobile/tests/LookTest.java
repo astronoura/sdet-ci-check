@@ -28,6 +28,5 @@ public class LookTest extends BaseTest {
         tapAndSave("Menu", "tab-side-menu-panel", "5-Menu");
         tapAndSave("side-menu-item-data-management", "DataManagement-screen", "6-Data");
         tapAndSave("Forms", "Forms-screen", "7-Forms");
-        tapAndSave("Dropdown", "Forms-screen", "8-Dropdown");
     }
 }

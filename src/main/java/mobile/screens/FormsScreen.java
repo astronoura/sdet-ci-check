@@ -1,6 +1,5 @@
 package mobile.screens;
 
-import io.appium.java_client.AppiumBy;
 import org.openqa.selenium.By;
 
 public class FormsScreen extends BaseScreen {
@@ -8,7 +7,7 @@ public class FormsScreen extends BaseScreen {
     private static final By RESULT = id("input-text-result");
     private static final By SWITCH = id("switch");
     private static final By DROPDOWN = id("Dropdown");
-    private static final By CHOSEN = AppiumBy.id("text_input");
+    private static final By CHOSEN = bareId("text_input");
 
     public FormsScreen() {
         visible(id("Forms-screen"));

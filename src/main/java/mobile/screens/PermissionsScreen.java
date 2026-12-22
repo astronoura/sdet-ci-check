@@ -21,6 +21,11 @@ public class PermissionsScreen extends BaseScreen {
         return Boolean.parseBoolean(visible(id("permission-switch-" + which)).getAttribute("checked"));
     }
 
+    public PermissionsScreen waitForSystemDialog() {
+        wait.until(d -> present(SYSTEM_DIALOG));
+        return this;
+    }
+
     public boolean systemDialogOpen() {
         return present(SYSTEM_DIALOG);
     }

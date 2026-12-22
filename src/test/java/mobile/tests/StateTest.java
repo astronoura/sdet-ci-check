@@ -6,12 +6,17 @@ import mobile.screens.DataScreen;
 import mobile.screens.TabBar;
 import org.testng.annotations.Test;
 
+import static org.testng.Assert.assertEquals;
+
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /** What each place keeps through a background, a restart, a new session and a reinstall. */
 public class StateTest extends BaseTest {
+    private static final String EMPTY = "— empty —";
+    private static final String NOTHING = "— nothing saved yet —";
 
     private Map<String, String> readAll() {
         DataScreen data = new TabBar().data();
@@ -38,18 +43,18 @@ public class StateTest extends BaseTest {
     public void whatSurvives() {
         var driver = Phone.get();
         saveAll("v1");
-        System.out.println("saved:        " + readAll());
+        assertEquals(readAll().values(), List.of("v1", "v1", "v1", "v1"));
         driver.runAppInBackground(Duration.ofSeconds(3));
-        System.out.println("background:   " + readAll());
+        assertEquals(readAll().values(), List.of("v1", "v1", "v1", "v1"), "after 3 s in the background");
         driver.terminateApp(Phone.PACKAGE);
         driver.activateApp(Phone.PACKAGE);
-        System.out.println("restart:      " + readAll());
+        assertEquals(readAll().values(), List.of(EMPTY, "v1", "v1", "v1"), "after a restart");
         restart(Phone.defaults());
-        System.out.println("new session:  " + readAll());
+        assertEquals(readAll().values(), List.of(EMPTY, NOTHING, NOTHING, NOTHING), "new session, fast reset");
         saveAll("v2");
         restart(Phone.defaults().setNoReset(true));
-        System.out.println("noReset:      " + readAll());
+        assertEquals(readAll().values(), List.of(EMPTY, "v2", "v2", "v2"), "new session, noReset");
         restart(Phone.defaults().setFullReset(true));
-        System.out.println("fullReset:    " + readAll());
+        assertEquals(readAll().values(), List.of(EMPTY, NOTHING, NOTHING, NOTHING), "new session, fullReset");
     }
 }

@@ -1,5 +1,6 @@
 package mobile.screens;
 
+import io.appium.java_client.NoSuchContextException;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
@@ -22,7 +23,11 @@ public class WebViewScreen extends BaseScreen {
     /** Switches into the page, reads its title once it has one, and comes back. */
     public String pageTitle() {
         String web = webContext();
-        driver.context(web);
+        // The list can name the web view before it has a page: then the switch says "No such context found".
+        new WebDriverWait(driver, Duration.ofSeconds(30)).ignoring(NoSuchContextException.class).until(d -> {
+            driver.context(web);
+            return true;
+        });
         try {
             return new WebDriverWait(driver, Duration.ofSeconds(30)).until(d -> {
                 String title = d.getTitle();

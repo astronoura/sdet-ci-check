@@ -20,8 +20,15 @@ public abstract class BaseScreen {
         return AppiumBy.accessibilityId(accessibilityId);
     }
 
+    /** Double quotes when the text has an apostrophe, like "Don't allow". */
     protected static By text(String text) {
-        return AppiumBy.androidPredicateString("text == '" + text + "'");
+        String quote = text.contains("'") ? "\"" : "'";
+        return AppiumBy.androidPredicateString("text == " + quote + text + quote);
+    }
+
+    /** An id without the app's package, like the ones React Native's testID makes. */
+    protected static By bareId(String resourceId) {
+        return AppiumBy.androidPredicateString("resource-id == '" + resourceId + "'");
     }
 
     protected WebElement visible(By by) {
