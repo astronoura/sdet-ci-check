@@ -30,10 +30,21 @@ public class PermissionsScreen extends BaseScreen {
         return present(SYSTEM_DIALOG);
     }
 
+    /** Android 16 says "While using the app", Android 10 says "Allow": two ids. */
+    public PermissionsScreen allow() {
+        return answer(AppiumBy.androidPredicateString(
+                "resource-id == 'com.android.permissioncontroller:id/permission_allow_foreground_only_button'"
+                        + " OR resource-id == 'com.android.permissioncontroller:id/permission_allow_button'"));
+    }
+
+    /** "Don’t allow" on Android 16 (a curly apostrophe), "Deny" on Android 10: one id. */
+    public PermissionsScreen deny() {
+        return answer(AppiumBy.id("com.android.permissioncontroller:id/permission_deny_button"));
+    }
+
     /** Taps a button of Android's dialog until the dialog is gone: a tap while it opens can be ignored. */
-    public PermissionsScreen answer(String button) {
+    public PermissionsScreen answer(By by) {
         wait.until(d -> present(SYSTEM_DIALOG));
-        By by = text(button);
         wait.until(d -> {
             if (!present(SYSTEM_DIALOG)) {
                 return true;

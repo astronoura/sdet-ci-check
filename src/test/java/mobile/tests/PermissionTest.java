@@ -15,13 +15,13 @@ public class PermissionTest extends BaseTest {
         PermissionsScreen screen = new TabBar().permissions().flip("camera");
         screen.waitForSystemDialog();
         System.out.println("package with the dialog open: " + Phone.get().getCurrentPackage());
-        screen.answer("Don't allow");
+        screen.deny();
         assertFalse(screen.on("camera"));
     }
 
     @Test(groups = "mobile")
     public void cameraAllowed() {
-        PermissionsScreen screen = new TabBar().permissions().flip("camera").answer("While using the app");
+        PermissionsScreen screen = new TabBar().permissions().flip("camera").allow();
         assertTrue(screen.on("camera"));
     }
 }

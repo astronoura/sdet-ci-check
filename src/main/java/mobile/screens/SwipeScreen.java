@@ -20,7 +20,11 @@ public class SwipeScreen extends BaseScreen {
         for (WebElement item : driver.findElements(ITEM)) {
             Rectangle r = item.getRect();
             if (r.getX() >= 0 && r.getX() < 100) {
-                return item.findElement(By.className("android.widget.TextView")).getText();
+                // The first TextView is the card's icon: icon fonts draw icons as characters.
+                return item.findElements(By.className("android.widget.TextView")).stream()
+                        .map(WebElement::getText)
+                        .filter(t -> t.matches(".*\\p{L}.*"))
+                        .findFirst().orElse("");
             }
         }
         return "";
