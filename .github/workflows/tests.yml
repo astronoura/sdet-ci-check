@@ -36,9 +36,6 @@ jobs:
         run: ./scripts/shop-up.sh
       - name: API, database and page tests, three at once
         run: mvn -B test -Dparallel=methods -DthreadCount=3 -DfailIfNoTests=true
-      - name: Timing only, one at a time
-        if: ${{ !cancelled() }}
-        run: mvn -B surefire:test -Dgroups=api,db,ui -DfailIfNoTests=true
       - name: Rules every row must follow
         if: ${{ !cancelled() }}
         run: mvn -B surefire:test -Dgroups=integrity -DfailIfNoTests=true
