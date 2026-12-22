@@ -1,8 +1,6 @@
 name: UI tests
 
 on:
-  push:
-    branches: [java-ci]
   pull_request:
 
 permissions:
