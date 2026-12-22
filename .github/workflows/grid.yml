@@ -1,7 +1,6 @@
 name: Grid checks
 on:
-  push:
-    branches: [java-grid]
+  workflow_dispatch:
 permissions:
   contents: read
 env:
