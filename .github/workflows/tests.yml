@@ -76,13 +76,13 @@ jobs:
           path: allure-report
           retention-days: 7
       - uses: actions/upload-pages-artifact@v5
-        if: ${{ github.ref == 'refs/heads/java-ci' }}
+        if: ${{ github.ref == 'refs/heads/main' }}
         with:
           path: allure-report
 
   deploy:
     needs: report
-    if: ${{ github.ref == 'refs/heads/java-ci' }}
+    if: ${{ !cancelled() && needs.report.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -93,3 +93,10 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  stand-in:
+    needs: report
+    if: ${{ !cancelled() && needs.report.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "The deploy job would run here, after a red test job"
