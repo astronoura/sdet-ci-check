@@ -28,6 +28,7 @@ public class CheckoutPage extends BasePage {
     private static final By PROCEED_ADDRESS = testId("proceed-3");
     private static final By METHOD = testId("payment-method");
     private static final By FINISH = testId("finish");
+    private static final By PAID = testId("payment-success-message");
     private static final By CONFIRMATION = By.id("order-confirmation");
     private static final Pattern INVOICE = Pattern.compile("INV-\\d+");
 
@@ -69,6 +70,9 @@ public class CheckoutPage extends BasePage {
         wait.until(d -> !d.findElement(CITY).getDomProperty("value").isEmpty());
         click(PROCEED_ADDRESS);
         new Select(visible(METHOD)).selectByValue("cash-on-delivery");
+        click(FINISH);
+        // The first Confirm only checks the payment. The second one places the order.
+        visible(PAID);
         click(FINISH);
         String confirmation = visible(CONFIRMATION).getText();
         Matcher m = INVOICE.matcher(confirmation);
