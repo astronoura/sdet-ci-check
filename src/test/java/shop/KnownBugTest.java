@@ -24,12 +24,12 @@ import static shop.db.ShopDb.rows;
  * Bugs I reported. Each test checks the right behaviour, so it fails today, and TestNG counts that failure
  * as a pass because of expectedExceptions. The day the shop fixes one, its test turns red: time to remove the mark.
  */
-@Test(groups = "known-bug", expectedExceptions = AssertionError.class)
+@Test(groups = "known-bug")
 public class KnownBugTest {
     private final ShopApi api = new ShopApi();
     private final Address address = api.lookup("AT", "1010");
 
-    @Test(expectedExceptionsMessageRegExp = "(?s)invoice doesn't add up.*")
+    @Test(expectedExceptions = AssertionError.class, expectedExceptionsMessageRegExp = "(?s)invoice doesn't add up.*")
     public void invoiceAddsUp() {
         String token = api.newCustomer(NewUser.unique("cents"));
         String id = api.order(token, api.cartWith("Drawer Tool Cabinet", 2), address).then().statusCode(201).extract().path("id");
@@ -38,7 +38,7 @@ public class KnownBugTest {
         assertEquals(row.get("total"), expected, "invoice doesn't add up: " + row);
     }
 
-    @Test(expectedExceptionsMessageRegExp = "(?s)duplicate invoice numbers.*")
+    @Test(expectedExceptions = AssertionError.class, expectedExceptionsMessageRegExp = "(?s)duplicate invoice numbers.*")
     public void invoiceNumbersAreUnique() throws Exception {
         List<Callable<String>> orders = new ArrayList<>();
         for (int i = 0; i < 10; i++) {
@@ -58,7 +58,7 @@ public class KnownBugTest {
         assertTrue(twice.isEmpty(), "duplicate invoice numbers: " + twice);
     }
 
-    @Test(expectedExceptionsMessageRegExp = "(?s)stock didn't go down.*")
+    @Test(expectedExceptions = AssertionError.class, expectedExceptionsMessageRegExp = "(?s)stock didn't go down.*")
     public void orderingLowersTheStock() {
         String token = api.newCustomer(NewUser.unique("stock"));
         long before = ((Number) one("SELECT stock FROM products WHERE name = 'Claw Hammer'").get("stock")).longValue();
@@ -67,7 +67,7 @@ public class KnownBugTest {
         assertEquals(after, before - 2, "stock didn't go down after an order of 2");
     }
 
-    @Test(expectedExceptionsMessageRegExp = "(?s)the same cart was ordered twice.*")
+    @Test(expectedExceptions = AssertionError.class, expectedExceptionsMessageRegExp = "(?s)the same cart was ordered twice.*")
     public void aCartIsOrderedOnce() {
         String token = api.newCustomer(NewUser.unique("again"));
         String cart = api.cartWith("Hammer", 1);
@@ -76,7 +76,7 @@ public class KnownBugTest {
         assertTrue(again.statusCode() >= 400, "the same cart was ordered twice: " + again.statusCode() + " " + again.path("invoice_number"));
     }
 
-    @Test(expectedExceptionsMessageRegExp = "(?s)an out-of-stock product went into the cart.*")
+    @Test(expectedExceptions = AssertionError.class, expectedExceptionsMessageRegExp = "(?s)an out-of-stock product went into the cart.*")
     public void outOfStockProductStaysOutOfTheCart() {
         long stock = ((Number) one("SELECT stock FROM products WHERE name = 'Long Nose Pliers'").get("stock")).longValue();
         if (stock != 0) {

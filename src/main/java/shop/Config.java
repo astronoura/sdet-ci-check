@@ -11,7 +11,7 @@ public final class Config {
 
     public static String baseUrl() { return get("baseUrl", "http://localhost:4200"); }
     public static String apiUrl() { return get("apiUrl", "http://localhost:8091"); }
-    public static String dbUrl() { return get("dbUrl", "jdbc:mariadb://127.0.0.1:3306/toolshop"); }
+    public static String dbUrl() { return get("dbUrl", "jdbc:mariadb://127.0.0.1:3306/toolshop?sslMode=disable"); }
     public static String dbUser() { return get("dbUser", "checker"); }
     public static boolean headless() { return Boolean.parseBoolean(get("headless", "true")); }
 

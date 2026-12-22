@@ -3,6 +3,7 @@ package shop;
 import org.openqa.selenium.WebDriver;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Listeners;
 import org.testng.annotations.Test;
 import shop.api.NewUser;
 import shop.api.ShopApi;
@@ -19,6 +20,7 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNull;
 import static shop.db.ShopDb.one;
 
+@Listeners(ScreenshotOnFailure.class)
 @Test(groups = "ui")
 public class CheckoutUiTest {
     private final ShopApi api = new ShopApi();
