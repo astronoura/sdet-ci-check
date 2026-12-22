@@ -8,10 +8,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      TEST_GROUPS: ${{ github.event_name == 'pull_request' && 'smoke' || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -24,10 +30,13 @@ jobs:
           url=$(grep '^baseUrl=' src/main/resources/config.properties | cut -d= -f2-)
           curl -fsS -o /dev/null -m 20 -w "%{http_code} in %{time_total} s\n" "$url"
       - name: Tests
-        run: mvn -B test -Dheadless=true
+        run: >-
+          mvn -B test -Dheadless=true -DfailIfNoTests=true
+          -Dparallel=classes -DthreadCount=3
+          ${TEST_GROUPS:+-Dgroups=$TEST_GROUPS}
       - name: Summary
         if: ${{ !cancelled() }}
-        run: bash scripts/summary.sh
+        run: bash scripts/summary.sh && cat "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -37,9 +46,9 @@ jobs:
             target/screenshots/
           retention-days: 7
 
-  down:
+  nostart:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -47,22 +56,13 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: curl, refused
+      - name: A variable called GROUPS
+        env:
+          GROUPS: smoke
+        run: echo "GROUPS is '$GROUPS', and as a list '${GROUPS[*]}'"
+      - name: Tests, no browser
         continue-on-error: true
-        run: curl -fsS -o /dev/null -m 20 -w "%{http_code} in %{time_total} s\n" http://127.0.0.1:9/
-      - name: curl, no answer
-        continue-on-error: true
-        run: curl -fsS -o /dev/null -m 20 -w "%{http_code} in %{time_total} s\n" http://10.255.255.1/
-      - name: curl, wrong name
-        continue-on-error: true
-        run: curl -fsS -o /dev/null -m 20 -w "%{http_code} in %{time_total} s\n" https://ecommerce-playground.lambdatest.invalid/
-      - name: Tests, refused
-        continue-on-error: true
-        run: mvn -B test -Dheadless=true -Dtest=SearchTest -DbaseUrl=http://127.0.0.1:9/
-      - name: Tests, no answer
-        continue-on-error: true
-        timeout-minutes: 6
-        run: mvn -B test -Dheadless=true -Dtest=SearchTest -DbaseUrl=http://10.255.255.1/
+        run: mvn -B test -Dheadless=false -Dtest=SearchTest
       - name: Summary
         if: ${{ !cancelled() }}
-        run: bash scripts/summary.sh
+        run: bash scripts/summary.sh && cat "$GITHUB_STEP_SUMMARY"

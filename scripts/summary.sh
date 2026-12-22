@@ -16,6 +16,10 @@ for f in "${files[@]}"; do
   failed=$((failed + $(count "$f" failures) + $(count "$f" errors)))
   skipped=$((skipped + $(count "$f" skipped)))
 done
+if [ "$total" -eq 0 ]; then
+  echo "### No tests ran. Check the group names."
+  exit 0
+fi
 {
   echo "### $((total - failed - skipped)) passed, $failed failed, $skipped skipped"
   if [ "$failed" -gt 0 ]; then
