@@ -57,7 +57,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
-          script: bash scripts/mobile.sh -Dgroups=look -DfailIfNoTests=true
+          script: bash scripts/mobile.sh -Dgroups=look,mobile -DfailIfNoTests=true
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

@@ -9,6 +9,8 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
 public abstract class BaseScreen {
     protected final AndroidDriver driver = Phone.get();
@@ -16,6 +18,10 @@ public abstract class BaseScreen {
 
     protected static By id(String accessibilityId) {
         return AppiumBy.accessibilityId(accessibilityId);
+    }
+
+    protected static By text(String text) {
+        return AppiumBy.androidPredicateString("text == '" + text + "'");
     }
 
     protected WebElement visible(By by) {
@@ -26,9 +32,33 @@ public abstract class BaseScreen {
         visible(by).click();
     }
 
-    protected void type(By by, String text) {
+    protected void type(By by, String value) {
         WebElement field = visible(by);
         field.clear();
-        field.sendKeys(text);
+        field.sendKeys(value);
+    }
+
+    protected String read(By by) {
+        return visible(by).getText();
+    }
+
+    protected void closeKeyboard() {
+        if (driver.isKeyboardShown()) {
+            driver.hideKeyboard();
+        }
+    }
+
+    protected boolean present(By by) {
+        return !driver.findElements(by).isEmpty();
+    }
+
+    protected List<String> texts(By by) {
+        return driver.findElements(by).stream().map(WebElement::getText).toList();
+    }
+
+    /** Swipes until the element is on the screen, or the list ends. */
+    protected WebElement scrollTo(String accessibilityId) {
+        driver.executeScript("mobile: scroll", Map.of("strategy", "accessibility id", "selector", accessibilityId));
+        return visible(id(accessibilityId));
     }
 }

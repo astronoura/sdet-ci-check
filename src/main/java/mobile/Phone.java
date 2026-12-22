@@ -7,6 +7,7 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 
 /** One Appium session per thread. Tests, screens and the evidence listener all ask here. */
 public final class Phone {
@@ -17,9 +18,11 @@ public final class Phone {
     }
 
     public static UiAutomator2Options defaults() {
+        // Only crashes and the app's own JavaScript log: unfiltered, 10,000 lines cover a few seconds.
         return new UiAutomator2Options()
                 .setApp(Path.of(Config.app()).toAbsolutePath().toString())
-                .setNewCommandTimeout(Duration.ofSeconds(60));
+                .setNewCommandTimeout(Duration.ofSeconds(60))
+                .amend("appium:logcatFilterSpecs", List.of("AndroidRuntime:E", "ReactNativeJS:V", "*:S"));
     }
 
     public static AndroidDriver start(UiAutomator2Options options) {
