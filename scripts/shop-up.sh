@@ -30,3 +30,9 @@ wait_for "The page" 180 curl -sf http://localhost:4200
 if [[ "${COMPOSE_PROFILES:-}" == *grid* ]]; then
   wait_for "The Grid" 60 grid_ready
 fi
+
+# A read-only user for the tests' checks. Its password comes from the environment: a new one every run.
+: "${SHOP_DB_PASSWORD:?Set SHOP_DB_PASSWORD first}"
+$compose exec -T mariadb mysql -h 127.0.0.1 -uroot -proot -e \
+  "CREATE USER IF NOT EXISTS 'checker'@'%' IDENTIFIED BY '$SHOP_DB_PASSWORD'; GRANT SELECT ON toolshop.* TO 'checker'@'%';"
+echo "$(date +%T) The read-only user is ready"

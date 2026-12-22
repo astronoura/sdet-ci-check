@@ -1,0 +1,49 @@
+name: Three layers
+
+on:
+  push:
+    branches: [java-capstone]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: A password for the read-only database user, new every run
+        run: |
+          password=$(openssl rand -hex 16)
+          echo "::add-mask::$password"
+          echo "SHOP_DB_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Start my own shop
+        run: ./scripts/shop-up.sh
+      - name: API, database and page tests, three at once
+        run: mvn -B test -Dparallel=methods -DthreadCount=3 -DfailIfNoTests=true
+      - name: Rules every row must follow
+        if: ${{ !cancelled() }}
+        run: mvn -B surefire:test -Dgroups=integrity -DfailIfNoTests=true
+      - name: What the shop said
+        if: ${{ failure() }}
+        run: docker compose -f docker/shop/docker-compose.yml logs --tail 60
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: test-results
+          path: target/surefire-reports
