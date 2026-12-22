@@ -38,7 +38,10 @@ jobs:
         run: mvn -B test -Dparallel=methods -DthreadCount=3 -DfailIfNoTests=true
       - name: Rules every row must follow
         if: ${{ !cancelled() }}
-        run: mvn -B surefire:test -Dgroups=integrity -DfailIfNoTests=true -DreportsDirectory=target/integrity-reports
+        run: |
+          # Surefire writes its report to the same folder every time: keep the first step's report apart.
+          [ -d target/surefire-reports ] && mv target/surefire-reports target/test-reports
+          mvn -B surefire:test -Dgroups=integrity -DfailIfNoTests=true
       - name: What the shop said
         if: ${{ failure() }}
         run: docker compose -f docker/shop/docker-compose.yml logs --tail 60
@@ -47,6 +50,6 @@ jobs:
         with:
           name: test-results
           path: |
+            target/test-reports
             target/surefire-reports
-            target/integrity-reports
             target/screenshots
