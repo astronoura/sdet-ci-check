@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -40,22 +41,38 @@ public class KnownBugTest {
 
     @Test(expectedExceptions = AssertionError.class, expectedExceptionsMessageRegExp = "(?s)duplicate invoice numbers.*")
     public void invoiceNumbersAreUnique() throws Exception {
-        List<Callable<String>> orders = new ArrayList<>();
-        for (int i = 0; i < 10; i++) {
-            String token = api.newCustomer(NewUser.unique("rush" + i));
-            String cart = api.cartWith("Hammer", 1);
-            orders.add(() -> api.order(token, cart, address).then().statusCode(201).extract().path("id"));
-        }
+        // A race doesn't show every time: five rounds of ten orders, each round started at the same moment.
         List<String> ids = new ArrayList<>();
-        try (ExecutorService pool = Executors.newFixedThreadPool(10)) {
-            for (Future<String> f : pool.invokeAll(orders)) {
-                ids.add(f.get());
+        for (int round = 1; round <= 5; round++) {
+            CountDownLatch go = new CountDownLatch(1);
+            List<Callable<String>> orders = new ArrayList<>();
+            for (int i = 0; i < 10; i++) {
+                String token = api.newCustomer(NewUser.unique("rush" + i));
+                String cart = api.cartWith("Hammer", 1);
+                orders.add(() -> {
+                    go.await();
+                    return api.order(token, cart, address).then().statusCode(201).extract().path("id");
+                });
             }
+            List<String> roundIds = new ArrayList<>();
+            try (ExecutorService pool = Executors.newFixedThreadPool(10)) {
+                List<Future<String>> futures = orders.stream().map(pool::submit).toList();
+                go.countDown();
+                for (Future<String> f : futures) {
+                    roundIds.add(f.get());
+                }
+            }
+            System.out.println("Round " + round + ": " + duplicates(roundIds).size() + " numbers used twice");
+            ids.addAll(roundIds);
         }
-        String in = String.join(",", ids.stream().map(x -> "?").toList());
-        List<Map<String, Object>> twice = rows("SELECT invoice_number, COUNT(*) AS n FROM invoices WHERE id IN (" + in + ")"
-                + " GROUP BY invoice_number HAVING COUNT(*) > 1", ids.toArray());
+        List<Map<String, Object>> twice = duplicates(ids);
         assertTrue(twice.isEmpty(), "duplicate invoice numbers: " + twice);
+    }
+
+    private static List<Map<String, Object>> duplicates(List<String> ids) {
+        String in = String.join(",", ids.stream().map(x -> "?").toList());
+        return rows("SELECT invoice_number, COUNT(*) AS n FROM invoices WHERE id IN (" + in + ")"
+                + " GROUP BY invoice_number HAVING COUNT(*) > 1", ids.toArray());
     }
 
     @Test(expectedExceptions = AssertionError.class, expectedExceptionsMessageRegExp = "(?s)stock didn't go down.*")
