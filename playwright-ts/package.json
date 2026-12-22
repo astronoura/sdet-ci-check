@@ -1,0 +1,1 @@
+{"name":"web-shop-playwright","version":"1.0.0","private":true,"devDependencies":{"@playwright/test":"^1.65.2","eslint":"^10.17.0","typescript":"^6.0.3","typescript-eslint":"^8.77.0"}}
