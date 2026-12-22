@@ -34,8 +34,6 @@ jobs:
           echo "SHOP_DB_PASSWORD=$password" >> "$GITHUB_ENV"
       - name: Start my own shop
         run: ./scripts/shop-up.sh
-      - name: The payment step's code
-        run: docker compose -f docker/shop/docker-compose.yml exec -T angular-ui sh -c "sed -n 200,260p src/app/checkout/payment/payment.component.ts"
       - name: API, database and page tests, three at once
         run: mvn -B test -Dparallel=methods -DthreadCount=3 -DfailIfNoTests=true
       - name: Rules every row must follow
