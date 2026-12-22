@@ -1,6 +1,8 @@
 name: UI tests
 
 on:
+  push:
+    branches: [java-ci]
   pull_request:
 
 permissions:
@@ -34,7 +36,7 @@ jobs:
           ${TEST_GROUPS:+-Dgroups=$TEST_GROUPS}
       - name: Summary
         if: ${{ !cancelled() }}
-        run: bash scripts/summary.sh && cat "$GITHUB_STEP_SUMMARY"
+        run: bash scripts/summary.sh
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -43,24 +45,51 @@ jobs:
             target/surefire-reports/
             target/screenshots/
           retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: allure-results
+          path: target/allure-results
+          retention-days: 7
 
-  nostart:
+  report:
+    needs: test
+    if: ${{ !cancelled() && needs.test.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
         with:
-          distribution: temurin
-          java-version: '21'
-          cache: maven
-      - name: A variable called GROUPS
-        env:
-          GROUPS: smoke
-        run: echo "GROUPS is '$GROUPS', and as a list '${GROUPS[*]}'"
-      - name: Tests, no browser
-        continue-on-error: true
-        run: mvn -B test -Dheadless=false -Dtest=SearchTest
-      - name: Summary
-        if: ${{ !cancelled() }}
-        run: bash scripts/summary.sh && cat "$GITHUB_STEP_SUMMARY"
+          sparse-checkout: allurerc.json
+      - uses: actions/download-artifact@v8
+        with:
+          name: allure-results
+          path: allure-results
+      - name: The last report's history
+        if: ${{ github.ref == 'refs/heads/main' }}
+        run: curl -fsSL "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/history.jsonl" -o history.jsonl || echo "No history yet"
+      - run: npx --yes allure@3.34.1 generate allure-results --output allure-report
+      - run: cp history.jsonl allure-report/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: allure-report
+          path: allure-report
+          retention-days: 7
+      - uses: actions/upload-pages-artifact@v5
+        if: ${{ github.ref == 'refs/heads/java-ci' }}
+        with:
+          path: allure-report
+
+  deploy:
+    needs: report
+    if: ${{ github.ref == 'refs/heads/java-ci' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
