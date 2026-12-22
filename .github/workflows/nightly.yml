@@ -39,3 +39,18 @@ jobs:
             target/surefire-reports/
             target/screenshots/
           retention-days: 7
+
+  edge-why:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: AppArmor and user namespaces
+        run: |
+          sysctl kernel.apparmor_restrict_unprivileged_userns || true
+          ls /etc/apparmor.d/ | grep -iE "chrom|edge" || true
+      - name: Edge on its own
+        run: timeout 30 /opt/microsoft/msedge/msedge --headless=new --dump-dom about:blank 2>&1 | tail -n 8 || true
+      - name: Edge with --no-sandbox
+        run: timeout 30 /opt/microsoft/msedge/msedge --headless=new --no-sandbox --dump-dom about:blank 2>&1 | tail -n 8 || true
+      - name: Chrome on its own
+        run: timeout 30 /opt/google/chrome/chrome --headless=new --dump-dom about:blank 2>&1 | tail -n 8 || true
