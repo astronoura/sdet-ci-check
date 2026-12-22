@@ -19,17 +19,15 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: What the runner has
+      - name: Is the shop up?
         run: |
-          java -version
-          mvn -v
-          google-chrome --version
-          firefox --version
-          microsoft-edge --version
-          which chromedriver geckodriver msedgedriver || true
-          echo "CPUs: $(nproc), DISPLAY='${DISPLAY:-}', TZ: $(date +%Z), LANG: ${LANG:-}"
+          url=$(grep '^baseUrl=' src/main/resources/config.properties | cut -d= -f2-)
+          curl -fsS -o /dev/null -m 20 -w "%{http_code} in %{time_total} s\n" "$url"
       - name: Tests
-        run: mvn -B -ntp test -Dheadless=true
+        run: mvn -B test -Dheadless=true
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: bash scripts/summary.sh
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -39,9 +37,9 @@ jobs:
             target/screenshots/
           retention-days: 7
 
-  headed:
+  down:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -49,8 +47,22 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Headed, no screen
+      - name: curl, refused
         continue-on-error: true
-        run: mvn -B -ntp test -Dheadless=false -Dtest=SearchTest
-      - name: Headed, with xvfb-run
-        run: xvfb-run --auto-servernum mvn -B -ntp test -Dheadless=false -Dtest=SearchTest
+        run: curl -fsS -o /dev/null -m 20 -w "%{http_code} in %{time_total} s\n" http://127.0.0.1:9/
+      - name: curl, no answer
+        continue-on-error: true
+        run: curl -fsS -o /dev/null -m 20 -w "%{http_code} in %{time_total} s\n" http://10.255.255.1/
+      - name: curl, wrong name
+        continue-on-error: true
+        run: curl -fsS -o /dev/null -m 20 -w "%{http_code} in %{time_total} s\n" https://ecommerce-playground.lambdatest.invalid/
+      - name: Tests, refused
+        continue-on-error: true
+        run: mvn -B test -Dheadless=true -Dtest=SearchTest -DbaseUrl=http://127.0.0.1:9/
+      - name: Tests, no answer
+        continue-on-error: true
+        timeout-minutes: 6
+        run: mvn -B test -Dheadless=true -Dtest=SearchTest -DbaseUrl=http://10.255.255.1/
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: bash scripts/summary.sh
