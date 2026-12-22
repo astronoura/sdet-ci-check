@@ -1,68 +1,38 @@
-# Selenium Grid 4.55 for the UI tests.
-#   docker compose -f grid/docker-compose.yml up -d selenium-hub chrome
-#   docker compose -f grid/docker-compose.yml --profile video up -d   (all browsers, with videos)
-# One slot per node: never more than three browsers on the shop at once.
+# Selenium Grid 4.55 for the UI tests. One slot per node: never more than three browsers on the shop at once.
+#   docker compose -f grid/docker-compose.yml up -d selenium-hub chrome     (a small PC: one Chrome)
+#   docker compose -f grid/docker-compose.yml up -d                         (Chrome, Firefox and Edge)
+# Videos: RECORD_VIDEO=true, and RETAIN_ON_FAILURE=true to keep only failed tests' videos.
+# On Linux, make grid/videos yourself first: a folder Docker makes belongs to root, and the node can't write there.
+x-node: &node
+  shm_size: 2gb
+  depends_on: [selenium-hub]
+  volumes:
+    - ./videos:/videos
+  environment: &node-env
+    SE_EVENT_BUS_HOST: selenium-hub
+    SE_NODE_GRID_URL: http://selenium-hub:4444
+    SE_RECORD_VIDEO: ${RECORD_VIDEO:-false}
+    SE_RETAIN_ON_FAILURE: ${RETAIN_ON_FAILURE:-false}
+    SE_VIDEO_FILE_NAME: auto
+
 services:
   selenium-hub:
     image: selenium/hub:4.55.0-20261212
     ports:
       - "127.0.0.1:4444:4444"
     environment:
-      - SE_SESSION_REQUEST_TIMEOUT=${SESSION_REQUEST_TIMEOUT:-300}
+      SE_SESSION_REQUEST_TIMEOUT: ${SESSION_REQUEST_TIMEOUT:-300}
+      # No nodes start on demand here, so a browser the Grid lacks is refused at once instead of waiting 300 s.
+      SE_REJECT_UNSUPPORTED_CAPS: "true"
 
   chrome:
+    <<: *node
     image: selenium/node-chrome:4.55.0-20261212
-    shm_size: 2gb
-    depends_on: [selenium-hub]
-    environment:
-      - SE_EVENT_BUS_HOST=selenium-hub
 
   firefox:
+    <<: *node
     image: selenium/node-firefox:4.55.0-20261212
-    shm_size: 2gb
-    depends_on: [selenium-hub]
-    environment:
-      - SE_EVENT_BUS_HOST=selenium-hub
 
   edge:
+    <<: *node
     image: selenium/node-edge:4.55.0-20261212
-    shm_size: 2gb
-    depends_on: [selenium-hub]
-    environment:
-      - SE_EVENT_BUS_HOST=selenium-hub
-
-  chrome-video:
-    image: selenium/video:ffmpeg-9.0.3-20261212
-    profiles: [video]
-    depends_on: [chrome]
-    volumes:
-      - ./videos:/videos
-    environment:
-      - DISPLAY_CONTAINER_NAME=chrome
-      - SE_NODE_GRID_URL=http://selenium-hub:4444
-      - SE_VIDEO_FILE_NAME=auto
-      - SE_RETAIN_ON_FAILURE=${RETAIN_ON_FAILURE:-false}
-
-  firefox-video:
-    image: selenium/video:ffmpeg-9.0.3-20261212
-    profiles: [video]
-    depends_on: [firefox]
-    volumes:
-      - ./videos:/videos
-    environment:
-      - DISPLAY_CONTAINER_NAME=firefox
-      - SE_NODE_GRID_URL=http://selenium-hub:4444
-      - SE_VIDEO_FILE_NAME=auto
-      - SE_RETAIN_ON_FAILURE=${RETAIN_ON_FAILURE:-false}
-
-  edge-video:
-    image: selenium/video:ffmpeg-9.0.3-20261212
-    profiles: [video]
-    depends_on: [edge]
-    volumes:
-      - ./videos:/videos
-    environment:
-      - DISPLAY_CONTAINER_NAME=edge
-      - SE_NODE_GRID_URL=http://selenium-hub:4444
-      - SE_VIDEO_FILE_NAME=auto
-      - SE_RETAIN_ON_FAILURE=${RETAIN_ON_FAILURE:-false}
