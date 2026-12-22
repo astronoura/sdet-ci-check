@@ -1,53 +1,50 @@
 #!/usr/bin/env bash
-# Probe 4: an order with an address the lookup accepts.
+# Probe 5: orders at the same moment, half cents, and the checkout page.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 compose="docker compose -f docker/shop/docker-compose.yml"
 sql() { $compose exec -T mariadb mysql -h 127.0.0.1 -uuser -proot toolshop -e "$1"; }
+root() { $compose exec -T mariadb mysql -h 127.0.0.1 -uroot -proot toolshop -e "$1"; }
 api="http://localhost:8091"
 j() { echo "--- $*"; }
 H=(-H 'Content-Type: application/json' -H 'Accept: application/json')
 
-j "invoice service"; $compose exec -T laravel-api sh -c 'grep -n "eco\|stock\|total\|subtotal\|discount\|delete\|function " app/Services/InvoiceService.php | head -80'
-j "number generator"; $compose exec -T laravel-api sh -c 'sed -n 1,80p app/Services/InvoiceNumberGenerator.php'
-j "eco friendly"; $compose exec -T laravel-api sh -c 'grep -n -A6 "IsEcoFriendly\|is_eco_friendly\|InStock" app/Models/Product.php | head -40'
-j "postcode"; $compose exec -T laravel-api sh -c 'ls app/Services/Postcode; grep -rn "driver\|POSTCODE" config/*.php | head; grep -n "=>" app/Services/Postcode/PostcodeFormat.php | head -40'
-for i in 1 2; do curl -s "$api/postcode-lookup?country=AT&postcode=1010"; echo; done
-curl -s "$api/postcode-lookup?country=NL&postcode=1011AB"; echo
-curl -s "$api/postcode-lookup?country=EG&postcode=11511"; echo
-curl -s "$api/postcode-lookup?country=AT&postcode=1010&house_number=5"; echo
+stamp=$(date +%s); pw='Str0ng-Pass!word42'
+user() { local e="$1-$stamp@example.com"; curl -s -o /dev/null "${H[@]}" -d "$(jq -n --arg e "$e" --arg p "$pw" '{first_name:"Probe",last_name:"Tester",email:$e,password:$p}')" $api/users/register; curl -s "${H[@]}" -d "{\"email\":\"$e\",\"password\":\"$pw\"}" $api/users/login | jq -r .access_token; }
+pid() { sql "SELECT id FROM products WHERE name='$1'" | tail -1; }
+cart() { local c; c=$(curl -s -X POST "${H[@]}" $api/carts | jq -r .id); while [ $# -gt 0 ]; do curl -s -o /dev/null "${H[@]}" -d "{\"product_id\":\"$(pid "$1")\",\"quantity\":$2}" $api/carts/$c; shift 2; done; echo $c; }
+look=$(curl -s "$api/postcode-lookup?country=AT&postcode=1010")
+addr() { jq -n --arg c "$1" --argjson l "$look" '{billing_street:"Test street 98",billing_city:$l.city,billing_state:$l.state,billing_country:"AT",billing_postal_code:"1010",payment_method:"cash-on-delivery",cart_id:$c,payment_details:{}}'; }
+order() { curl -s -H "Authorization: Bearer $1" "${H[@]}" -d "$(addr "$2")" $api/invoices; }
 
-stamp=$(date +%s); email="probe-$stamp@example.com"; pw='Str0ng-Pass!word42'
-body=$(jq -n --arg e "$email" --arg p "$pw" '{first_name:"Probe",last_name:"Tester",dob:"1990-02-03",email:$e,password:$p}')
-curl -s -o /dev/null -w 'register %{http_code}\n' "${H[@]}" -d "$body" $api/users/register
-tok=$(curl -s "${H[@]}" -d "{\"email\":\"$email\",\"password\":\"$pw\"}" $api/users/login | jq -r .access_token)
-look=$(curl -s "$api/postcode-lookup?country=AT&postcode=1010"); city=$(echo "$look" | jq -r .city); state=$(echo "$look" | jq -r .state)
-pid=$(sql "SELECT id FROM products WHERE name='Combination Pliers'" | tail -1); pid2=$(sql "SELECT id FROM products WHERE name='Wood Saw'" | tail -1)
-cart=$(curl -s -X POST "${H[@]}" $api/carts | jq -r .id)
-curl -s -o /dev/null "${H[@]}" -d "{\"product_id\":\"$pid\",\"quantity\":3}" $api/carts/$cart
-curl -s -o /dev/null "${H[@]}" -d "{\"product_id\":\"$pid2\",\"quantity\":2}" $api/carts/$cart
-inv=$(jq -n --arg c "$cart" --arg city "$city" --arg st "$state" '{billing_street:"Test street 98",billing_city:$city,billing_state:$st,billing_country:"AT",billing_postal_code:"1010",payment_method:"cash-on-delivery",cart_id:$c,payment_details:{}}')
-j "invoice"; t0=$(date +%s%N); curl -s -w ' [%{http_code}]\n' -H "Authorization: Bearer $tok" "${H[@]}" -d "$inv" $api/invoices > inv.json; echo "took $(( ($(date +%s%N)-t0)/1000000 )) ms"; cut -c1-700 inv.json
-id=$(sed 's/ \[[0-9]*\]$//' inv.json | jq -r .id)
-j "invoice row"; sql "SELECT invoice_number, invoice_date, subtotal, total, eco_discount_percentage, eco_discount_amount, additional_discount_percentage, additional_discount_amount, status, billing_country, user_id FROM invoices WHERE id='$id'\G"
-j "items"; sql "SELECT p.name, p.co2_rating, l.unit_price, l.quantity, l.discount_percentage, l.discounted_price FROM invoice_items l JOIN products p ON p.id=l.product_id WHERE l.invoice_id='$id'"
-j "payment"; sql "SELECT payment_method, payment_details_type FROM payments WHERE invoice_id='$id'"
-j "stock after"; sql "SELECT name, stock FROM products WHERE id IN ('$pid','$pid2')"
-j "cart after"; sql "SELECT (SELECT COUNT(*) FROM carts WHERE id='$cart') c, (SELECT COUNT(*) FROM cart_items WHERE cart_id='$cart') i"
-j "api invoice"; curl -s -H "Authorization: Bearer $tok" -H 'Accept: application/json' $api/invoices/$id | jq 'del(.invoicelines[].product)' | head -70
-j "same cart again"; curl -s -w ' [%{http_code}]\n' -H "Authorization: Bearer $tok" "${H[@]}" -d "$inv" $api/invoices | cut -c1-300
-j "guest invoice"; c2=$(curl -s -X POST "${H[@]}" $api/carts | jq -r .id); curl -s -o /dev/null "${H[@]}" -d "{\"product_id\":\"$pid\",\"quantity\":1}" $api/carts/$c2
-curl -s -w ' [%{http_code}]\n' "${H[@]}" -d "$(echo "$inv" | jq --arg c "$c2" '.cart_id=$c')" $api/invoices | cut -c1-300
-j "other user's invoice"; e2="probe2-$stamp@example.com"; curl -s -o /dev/null "${H[@]}" -d "$(echo "$body" | jq --arg e "$e2" '.email=$e')" $api/users/register
-t2=$(curl -s "${H[@]}" -d "{\"email\":\"$e2\",\"password\":\"$pw\"}" $api/users/login | jq -r .access_token)
-curl -s -w ' [%{http_code}]\n' -H "Authorization: Bearer $t2" -H 'Accept: application/json' $api/invoices/$id | cut -c1-200
-j "quantity 30 with stock 25"; c5=$(curl -s -X POST "${H[@]}" $api/carts | jq -r .id); curl -s -w ' [%{http_code}]\n' "${H[@]}" -d "{\"product_id\":\"$pid2\",\"quantity\":30}" $api/carts/$c5
-curl -s -w ' [%{http_code}]\n' -H "Authorization: Bearer $tok" "${H[@]}" -d "$(echo "$inv" | jq --arg c "$c5" '.cart_id=$c')" $api/invoices | cut -c1-400
-sql "SELECT name, stock FROM products WHERE id='$pid2'"
-j "eco B"; eco=$(sql "SELECT id FROM products WHERE co2_rating='B' LIMIT 1" | tail -1); curl -s $api/products/$eco | jq '{name,co2_rating,is_eco_friendly,price}'
-c3=$(curl -s -X POST "${H[@]}" $api/carts | jq -r .id); curl -s -o /dev/null "${H[@]}" -d "{\"product_id\":\"$eco\",\"quantity\":2}" $api/carts/$c3
-curl -s "${H[@]}" $api/carts/$c3 | jq '[.cart_items[] | {quantity, discount_percentage}], .additional_discount_percentage'
-curl -s -H "Authorization: Bearer $tok" "${H[@]}" -d "$(echo "$inv" | jq --arg c "$c3" '.cart_id=$c')" $api/invoices | jq '{invoice_number,subtotal,total,eco_discount_percentage,eco_discount_amount}'
-j "users api for admin only"; curl -s -w ' [%{http_code}]\n' -H "Authorization: Bearer $tok" -H 'Accept: application/json' "$api/users" | cut -c1-200
-j "delete own user"; uid=$(curl -s -H "Authorization: Bearer $t2" -H 'Accept: application/json' $api/users/me | jq -r .id); curl -s -w ' [%{http_code}]\n' -X DELETE -H "Authorization: Bearer $t2" -H 'Accept: application/json' $api/users/$uid | cut -c1-200
-j "token after 5 minutes"; sleep 305; curl -s -w ' [%{http_code}]\n' -H "Authorization: Bearer $tok" -H 'Accept: application/json' $api/users/me | cut -c1-200
+tok=$(user money)
+j "rounding"
+for spec in "Drawer Tool Cabinet 2" "Wood Saw 2" "Ear Protection 5" "Protective Gloves 5" "Safety Goggles 5" "Tool Cabinet 2" "Construction Helmet 2" "Super-thin Protection Gloves 2"; do
+  name="${spec% *}"; q="${spec##* }"; c=$(cart "$name" "$q"); r=$(order "$tok" "$c")
+  echo "$spec => $(echo "$r" | jq -c '{invoice_number,subtotal,eco_discount_amount,total}')"
+done
+j "rows that don't add up"; sql "SELECT invoice_number, subtotal, eco_discount_amount, additional_discount_amount, total, subtotal - eco_discount_amount - COALESCE(additional_discount_amount, 0) - total AS diff FROM invoices WHERE user_id IS NOT NULL AND created_at > NOW() - INTERVAL 1 HOUR"
+j "half eco"; c=$(cart "Wood Saw" 1 "Hammer" 1); order "$tok" "$c" | jq -c '{subtotal,eco_discount_percentage,total}'
+c=$(cart "Wood Saw" 2 "Hammer" 1); order "$tok" "$c" | jq -c '{subtotal,eco_discount_percentage,total}'
+c=$(cart "Wood Saw" 1 "Ear Protection" 1 "Hammer" 2); order "$tok" "$c" | jq -c '{subtotal,eco_discount_percentage,total}'
+
+j "ten at once, one user"
+for i in $(seq 1 10); do cart "Hammer" 1; done > carts.txt
+xargs -P 10 -I{} sh -c 'curl -s -H "Authorization: Bearer '"$tok"'" -H "Content-Type: application/json" -H "Accept: application/json" -d "$(jq -n --arg c {} --argjson l '"'$look'"' "{billing_street:\"Test street 98\",billing_city:\$l.city,billing_state:\$l.state,billing_country:\"AT\",billing_postal_code:\"1010\",payment_method:\"cash-on-delivery\",cart_id:\$c,payment_details:{}}")" '"$api"'/invoices | jq -r .invoice_number' < carts.txt | sort | uniq -c
+j "ten at once, ten users"
+for i in $(seq 1 10); do t=$(user "u$i"); c=$(cart "Hammer" 1); echo "$t $c"; done > pairs.txt
+xargs -P 10 -L 1 sh -c 'curl -s -H "Authorization: Bearer $0" -H "Content-Type: application/json" -H "Accept: application/json" -d "$(jq -n --arg c $1 --argjson l '"'$look'"' "{billing_street:\"Test street 98\",billing_city:\$l.city,billing_state:\$l.state,billing_country:\"AT\",billing_postal_code:\"1010\",payment_method:\"cash-on-delivery\",cart_id:\$c,payment_details:{}}")" '"$api"'/invoices | jq -r ".invoice_number // ."' < pairs.txt | sort | uniq -c
+j "duplicate numbers in the table"; sql "SELECT invoice_number, COUNT(*) n FROM invoices GROUP BY invoice_number HAVING n > 1"
+j "number formats"; sql "SELECT LENGTH(invoice_number) len, COUNT(*), MIN(invoice_number), MAX(invoice_number) FROM invoices GROUP BY len"
+j "generator config"; $compose exec -T laravel-api sh -c 'grep -rn -B2 -A6 "invoiceNumberGenerator->generate\|InvoiceNumberGenerator.*generate" app/ | head -30'
+
+j "read-only user"
+root "CREATE USER 'checker'@'%' IDENTIFIED BY 'checker'; GRANT SELECT ON toolshop.* TO 'checker'@'%'"
+$compose exec -T mariadb mysql -h 127.0.0.1 -uchecker -pchecker toolshop -e "SELECT COUNT(*) FROM products; UPDATE products SET price = 1 WHERE name = 'Hammer'" 2>&1
+$compose exec -T mariadb mysql -h 127.0.0.1 -uchecker -pchecker toolshop -e "DELETE FROM carts" 2>&1
+
+j "checkout templates"; $compose exec -T angular-ui sh -c 'ls src/app/checkout; for f in $(find src/app/checkout -name "*.html"); do echo "== $f"; grep -oE "data-test=\"[^\"]+\"" $f | tr "\n" " "; echo; done' 2>&1 | head -60
+j "confirmation"; $compose exec -T angular-ui sh -c 'grep -rn -i "invoice number\|Thanks for your order\|order_confirmation\|INV-" src/app/checkout | head -12; grep -rn -i "payment-success\|finish" src/app/checkout/payment/*.ts | head -20'
+j "cart total in the page"; $compose exec -T angular-ui sh -c 'grep -rn -i "total\|eco" src/app/checkout/cart/*.html | head -20; grep -rn -i "eco\|total" src/app/checkout/cart/*.ts | head -30'
+j "login page"; $compose exec -T angular-ui sh -c 'grep -oE "data-test=\"[^\"]+\"" src/app/auth/login/login.component.html | tr "\n" " "; echo; grep -rn "locked\|error" src/app/auth/login/login.component.html | head -8'
+j "account invoices page"; $compose exec -T angular-ui sh -c 'ls src/app/account; grep -oE "data-test=\"[^\"]+\"" src/app/account/invoices/*.html src/app/account/invoice/*.html 2>/dev/null | tr "\n" " "; echo; grep -n "total\|currency" src/app/account/invoice*/*.html | head -20'
