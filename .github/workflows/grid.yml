@@ -1,0 +1,205 @@
+name: Grid checks
+on:
+  push:
+    branches: [java-grid]
+permissions:
+  contents: read
+env:
+  COMPOSE: docker compose -f grid/docker-compose.yml
+  GRID: -DgridUrl=http://localhost:4444
+# The jobs run one after another: never more than three browsers on the shop.
+jobs:
+  chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: mvn -B -q test-compile
+      - name: Runner's Chrome, one at a time
+        run: mvn -B test -Dheadless=true > local1.txt 2>&1 || true; bash scripts/grid-report.sh local1.txt
+      - name: Runner's Chrome, three threads
+        run: mvn -B test -Dheadless=true -Dparallel=methods -DthreadCount=3 > local3.txt 2>&1 || true; bash scripts/grid-report.sh local3.txt
+      - name: Pull hub and Chrome node
+        run: time $COMPOSE pull selenium-hub chrome
+      - name: Start a Grid with one Chrome
+        run: |
+          time $COMPOSE up -d selenium-hub chrome
+          bash scripts/grid-wait.sh 1
+          curl -s localhost:4444/status | head -c 1500; echo
+      - name: Grid, 1 slot, 1 thread
+        run: |
+          bash scripts/grid-watch.sh > watch-g11.txt & w=$!
+          mvn -B test $GRID > g11.txt 2>&1 || true; kill $w
+          bash scripts/grid-report.sh g11.txt watch-g11.txt
+      - name: Grid, 1 slot, 3 threads
+        run: |
+          bash scripts/grid-watch.sh > watch-g13.txt & w=$!
+          mvn -B test $GRID -Dparallel=methods -DthreadCount=3 > g13.txt 2>&1 || true; kill $w
+          bash scripts/grid-report.sh g13.txt watch-g13.txt
+      - name: Three Chrome nodes
+        run: |
+          time $COMPOSE up -d --scale chrome=3 selenium-hub chrome
+          bash scripts/grid-wait.sh 3
+      - name: Grid, 3 slots, 3 threads
+        run: |
+          bash scripts/grid-watch.sh > watch-g33.txt & w=$!
+          mvn -B test $GRID -Dparallel=methods -DthreadCount=3 > g33.txt 2>&1 || true; kill $w
+          bash scripts/grid-report.sh g33.txt watch-g33.txt
+      - name: Grid, 3 slots, 6 threads
+        run: |
+          bash scripts/grid-watch.sh > watch-g36.txt & w=$!
+          mvn -B test $GRID -Dparallel=methods -DthreadCount=6 > g36.txt 2>&1 || true; kill $w
+          bash scripts/grid-report.sh g36.txt watch-g36.txt
+      - name: Containers and their memory
+        if: ${{ !cancelled() }}
+        run: docker stats --no-stream; nproc; free -m
+      - name: Grid logs
+        if: ${{ !cancelled() }}
+        run: $COMPOSE logs --no-color > grid-logs.txt; grep -iE "session|slot|regist" grid-logs.txt | tail -40
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: chrome-logs
+          path: |
+            *.txt
+          retention-days: 7
+
+  browsers:
+    needs: chrome
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: mvn -B -q test-compile
+      - name: Pull everything
+        run: time $COMPOSE --profile video pull
+      - name: Start hub, Chrome, Firefox and Edge
+        run: |
+          $COMPOSE up -d selenium-hub chrome firefox edge
+          bash scripts/grid-wait.sh 3
+      - name: Three browsers at once, no videos
+        run: |
+          bash scripts/grid-watch.sh > watch-x1.txt & w=$!
+          mvn -B test $GRID -Dsurefire.suiteXmlFiles=testng-cross.xml > x1.txt 2>&1 || true; kill $w
+          bash scripts/grid-report.sh x1.txt watch-x1.txt
+          grep -E "Tests run:|<<< FAIL" x1.txt | head -20
+          echo "known-bug test ran: $(grep -c 'rowTotalIsPriceTimesQuantity' x1.txt)"
+          grep -E "started in" x1.txt | grep -oE "(chrome|firefox|edge) started" | sort | uniq -c
+      - name: Video containers on
+        run: |
+          $COMPOSE --profile video up -d
+          sleep 10; $COMPOSE ps
+      - name: Three browsers at once, with videos
+        run: |
+          bash scripts/grid-watch.sh > watch-x2.txt & w=$!
+          mvn -B test $GRID -Dsurefire.suiteXmlFiles=testng-cross.xml > x2.txt 2>&1 || true; kill $w
+          bash scripts/grid-report.sh x2.txt watch-x2.txt
+          sleep 10; ls -l grid/videos | head -40; echo "videos: $(ls grid/videos | wc -l)"
+          docker stats --no-stream
+      - name: Keep only failed sessions' videos
+        run: |
+          mkdir -p all-videos; sudo mv grid/videos/* all-videos/ || true
+          RETAIN_ON_FAILURE=true $COMPOSE --profile video up -d
+          sleep 10
+          mvn -B test $GRID -Dbrowser=chrome -Dgroups=known-bug,smoke -DexcludedGroups=none > kept.txt 2>&1 || true
+          bash scripts/grid-report.sh kept.txt
+          grep -E "<<< FAIL|failed at|Session event" kept.txt | head
+          sleep 10; ls -l grid/videos
+      - name: A headless browser on the Grid
+        run: |
+          mkdir -p kept-videos; sudo mv grid/videos/* kept-videos/ || true
+          RETAIN_ON_FAILURE=false $COMPOSE --profile video up -d
+          sleep 10
+          mvn -B test $GRID -Dheadless=true -Dtest=SearchTest#findsProductsByName > headless.txt 2>&1 || true
+          bash scripts/grid-report.sh headless.txt
+          sleep 10; ls -l grid/videos
+      - name: One picture from each video
+        if: ${{ !cancelled() }}
+        run: |
+          sudo mv grid/videos headless-videos || true
+          for f in all-videos/*.mp4 kept-videos/*.mp4 headless-videos/*.mp4; do
+            [ -f "$f" ] || continue
+            d=$(dirname "$f"); n=$(basename "$f" .mp4)
+            docker run --rm --entrypoint ffprobe -v "$PWD/$d:/v" selenium/video:ffmpeg-9.0.3-20261212 -v error -show_entries format=duration -of csv=p=0 "/v/$n.mp4" | sed "s|^|$f |"
+            docker run --rm --entrypoint ffmpeg -v "$PWD/$d:/v" selenium/video:ffmpeg-9.0.3-20261212 -loglevel error -ss 4 -i "/v/$n.mp4" -frames:v 1 -y "/v/$n.png" || true
+          done
+          ls -l all-videos kept-videos headless-videos
+      - name: Grid and video logs
+        if: ${{ !cancelled() }}
+        run: $COMPOSE --profile video logs --no-color > browsers-logs.txt; grep -iE "video|record|retain|event|discard" browsers-logs.txt | tail -60
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: browsers
+          path: |
+            *.txt
+            all-videos/
+            kept-videos/
+            headless-videos/
+          retention-days: 7
+
+  failures:
+    needs: browsers
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: mvn -B -q test-compile
+      - name: No Grid running
+        run: |
+          start=$(date +%s); mvn -B test $GRID -Dtest=SearchTest#findsProductsByName > nogrid.txt 2>&1 || true; echo "took $(( $(date +%s)-start )) s"
+          grep -E "Exception|Tests run:" nogrid.txt | head -8
+      - name: Start hub and Chrome, 20 s request timeout
+        run: |
+          SESSION_REQUEST_TIMEOUT=20 $COMPOSE up -d selenium-hub chrome
+          bash scripts/grid-wait.sh 1
+      - name: Firefox from a Chrome-only Grid
+        run: |
+          start=$(date +%s); mvn -B test $GRID -Dbrowser=firefox -Dtest=SearchTest#findsProductsByName > nofirefox.txt 2>&1 || true; echo "took $(( $(date +%s)-start )) s"
+          grep -E "Exception|Tests run:|Could not|request" nofirefox.txt | head -8
+      - name: The old /wd/hub address
+        run: |
+          mvn -B test -DgridUrl=http://localhost:4444/wd/hub -Dtest=SearchTest#findsProductsByName > wdhub.txt 2>&1 || true
+          grep -E "Tests run:|Exception" wdhub.txt | head -4
+      - name: The address without the port
+        run: |
+          start=$(date +%s); mvn -B test -DgridUrl=http://localhost -Dtest=SearchTest#findsProductsByName > noport.txt 2>&1 || true; echo "took $(( $(date +%s)-start )) s"
+          grep -E "Exception|Tests run:" noport.txt | head -6
+      - name: Surefire 3.6.0 with a testng.xml
+        run: |
+          mvn -B org.apache.maven.plugins:maven-surefire-plugin:3.6.0:test $GRID -Dsurefire.suiteXmlFiles=testng-cross.xml > sf36xml.txt 2>&1 && echo "exit 0" || echo "exit $?"
+          grep -E "ERROR|WARN|suiteXml|Tests run:" sf36xml.txt | head -12
+          grep -oE "(chrome|firefox|edge) started" sf36xml.txt | sort | uniq -c
+      - name: Surefire 3.7.0 with a testng.xml
+        run: |
+          mvn -B org.apache.maven.plugins:maven-surefire-plugin:3.7.0:test $GRID -Dsurefire.suiteXmlFiles=testng-cross.xml > sf37xml.txt 2>&1 && echo "exit 0" || echo "exit $?"
+          grep -E "ERROR|suiteXml|Tests run:" sf37xml.txt | head -12
+      - name: Surefire 3.7.0, methods in parallel
+        run: |
+          mvn -B org.apache.maven.plugins:maven-surefire-plugin:3.7.0:test -Dheadless=true -Dparallel=methods -DthreadCount=3 > sf37par.txt 2>&1 && echo "exit 0" || echo "exit $?"
+          bash scripts/grid-report.sh sf37par.txt
+          grep -oE "\[[^]]*\] INFO DriverManager" sf37par.txt | sort | uniq -c
+          grep -E "TestNG|engine|WARN" sf37par.txt | head -10
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: failures
+          path: '*.txt'
+          retention-days: 7

@@ -1,0 +1,68 @@
+# Selenium Grid 4.55 for the UI tests.
+#   docker compose -f grid/docker-compose.yml up -d selenium-hub chrome
+#   docker compose -f grid/docker-compose.yml --profile video up -d   (all browsers, with videos)
+# One slot per node: never more than three browsers on the shop at once.
+services:
+  selenium-hub:
+    image: selenium/hub:4.55.0-20261212
+    ports:
+      - "127.0.0.1:4444:4444"
+    environment:
+      - SE_SESSION_REQUEST_TIMEOUT=${SESSION_REQUEST_TIMEOUT:-300}
+
+  chrome:
+    image: selenium/node-chrome:4.55.0-20261212
+    shm_size: 2gb
+    depends_on: [selenium-hub]
+    environment:
+      - SE_EVENT_BUS_HOST=selenium-hub
+
+  firefox:
+    image: selenium/node-firefox:4.55.0-20261212
+    shm_size: 2gb
+    depends_on: [selenium-hub]
+    environment:
+      - SE_EVENT_BUS_HOST=selenium-hub
+
+  edge:
+    image: selenium/node-edge:4.55.0-20261212
+    shm_size: 2gb
+    depends_on: [selenium-hub]
+    environment:
+      - SE_EVENT_BUS_HOST=selenium-hub
+
+  chrome-video:
+    image: selenium/video:ffmpeg-9.0.3-20261212
+    profiles: [video]
+    depends_on: [chrome]
+    volumes:
+      - ./videos:/videos
+    environment:
+      - DISPLAY_CONTAINER_NAME=chrome
+      - SE_NODE_GRID_URL=http://selenium-hub:4444
+      - SE_VIDEO_FILE_NAME=auto
+      - SE_RETAIN_ON_FAILURE=${RETAIN_ON_FAILURE:-false}
+
+  firefox-video:
+    image: selenium/video:ffmpeg-9.0.3-20261212
+    profiles: [video]
+    depends_on: [firefox]
+    volumes:
+      - ./videos:/videos
+    environment:
+      - DISPLAY_CONTAINER_NAME=firefox
+      - SE_NODE_GRID_URL=http://selenium-hub:4444
+      - SE_VIDEO_FILE_NAME=auto
+      - SE_RETAIN_ON_FAILURE=${RETAIN_ON_FAILURE:-false}
+
+  edge-video:
+    image: selenium/video:ffmpeg-9.0.3-20261212
+    profiles: [video]
+    depends_on: [edge]
+    volumes:
+      - ./videos:/videos
+    environment:
+      - DISPLAY_CONTAINER_NAME=edge
+      - SE_NODE_GRID_URL=http://selenium-hub:4444
+      - SE_VIDEO_FILE_NAME=auto
+      - SE_RETAIN_ON_FAILURE=${RETAIN_ON_FAILURE:-false}
