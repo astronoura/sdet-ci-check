@@ -38,7 +38,7 @@ jobs:
         run: mvn -B test -Dparallel=methods -DthreadCount=3 -DfailIfNoTests=true
       - name: Rules every row must follow
         if: ${{ !cancelled() }}
-        run: mvn -B surefire:test -Dgroups=integrity -DfailIfNoTests=true
+        run: mvn -B surefire:test -Dgroups=integrity -DfailIfNoTests=true -DreportsDirectory=target/integrity-reports
       - name: What the shop said
         if: ${{ failure() }}
         run: docker compose -f docker/shop/docker-compose.yml logs --tail 60
@@ -48,4 +48,5 @@ jobs:
           name: test-results
           path: |
             target/surefire-reports
+            target/integrity-reports
             target/screenshots
