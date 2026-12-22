@@ -94,9 +94,3 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v5
 
-  stand-in:
-    needs: report
-    if: ${{ !cancelled() && needs.report.result == 'success' }}
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "The deploy job would run here, after a red test job"
