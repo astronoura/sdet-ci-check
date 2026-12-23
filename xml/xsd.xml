@@ -1,0 +1,1 @@
+<suite name="S" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://testng.org/testng-1.1.xsd"><test name="T"><classes><class name="MXml"/></classes></test></suite>

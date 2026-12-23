@@ -1,0 +1,1 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd"><suite name="S"><test name="T"><method-selectors><method-selector><script language="beanshell"><![CDATA[groups.containsKey("smoke")]]></script></method-selector></method-selectors><classes><class name="MXml"/></classes></test></suite>

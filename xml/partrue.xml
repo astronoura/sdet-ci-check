@@ -1,0 +1,1 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd"><suite name="S" parallel="true"><test name="T"><classes><class name="MXml"/></classes></test></suite>
